@@ -365,10 +365,18 @@ VM_USER={q_user}
 SUITE_DIR="/opt/bgn-nvr-suite"
 STATUS_FILE="/var/lib/bgn-firstboot-status.json"
 
-# 1. Harden journald & sleep targets for 24/7 operation
+# 1. Harden journald, disable duplicate rsyslog, anti-kernel-panic sysctl & sleep targets for 24/7 operation
 mkdir -p /etc/systemd/journald.conf.d
-printf "[Journal]\\nSystemMaxUse={journald_max_mb}M\\nRuntimeMaxUse=64M\\n" > /etc/systemd/journald.conf.d/size-limit.conf
+printf "[Journal]\\nSystemMaxUse={journald_max_mb}M\\nRuntimeMaxUse=32M\\nMaxRetentionSec=7day\\n" > /etc/systemd/journald.conf.d/size-limit.conf
 systemctl restart systemd-journald || true
+systemctl disable --now rsyslog.service syslog.socket >/dev/null 2>&1 || true
+cat <<'SYSEOF' > /etc/sysctl.d/99-bgn-nvr.conf
+kernel.panic = 10
+kernel.panic_on_oops = 1
+vm.panic_on_oom = 0
+vm.swappiness = 20
+SYSEOF
+sysctl -p /etc/sysctl.d/99-bgn-nvr.conf >/dev/null 2>&1 || true
 systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target || true
 
 # 2. Auto-detect & format secondary unformatted VirtualBox data disk (/dev/sdb or /dev/vdb) -> /mnt/data

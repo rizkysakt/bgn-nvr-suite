@@ -623,7 +623,7 @@ def export_inventory_index(reports_dir: Path | None = None, db_path: Path | None
     return {"csv": str(csv_path), "md": str(md_path)}
 
 
-def build_Demo Site B_seed(policy_path: Path | None = None) -> dict[str, Any]:
+def build_demo_site_b_seed(policy_path: Path | None = None) -> dict[str, Any]:
     """Empirically verified seed record for SPPG Demo Site B (DEMO0002) from live probe on 192.168.1.65."""
     policy = load_policy(policy_path)
     borongan = int(policy["pricing"]["paket_borongan_idr"])
@@ -868,10 +868,10 @@ def build_Demo Site B_seed(policy_path: Path | None = None) -> dict[str, Any]:
     }
 
 
-def seed_Demo Site B_if_empty(db_path: Path | None = None, policy_path: Path | None = None) -> dict[str, Any]:
+def seed_demo_site_b_if_empty(db_path: Path | None = None, policy_path: Path | None = None) -> dict[str, Any]:
     """Ensure SPPG Demo Site B (DEMO0002) exists in the database on fresh initialization."""
     init_db(db_path)
     existing = get_kitchen_full("DEMO0002", db_path=db_path)
     if existing is not None:
         return existing
-    return upsert_kitchen(build_Demo Site B_seed(policy_path), db_path=db_path, policy_path=policy_path)
+    return upsert_kitchen(build_demo_site_b_seed(policy_path), db_path=db_path, policy_path=policy_path)

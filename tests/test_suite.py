@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from wizard.app import app, generate_mediamtx_yml, get_system_diagnostics
 from wizard.db import (
-    build_Demo Site B_seed,
+    build_demo_site_b_seed,
     export_inventory_index,
     get_kitchen_full,
     init_db,
@@ -60,7 +60,7 @@ def test_terbilang_and_formatters():
 def test_topology_tree_respects_max_a4_line_width():
     policy = load_policy()
     max_chars = int(policy["pdf_layout"]["topology_max_line_chars"])
-    seed = build_Demo Site B_seed()
+    seed = build_demo_site_b_seed()
     seed["router_name"] = "Router Enterprise Super Panjang Sekali Untuk Pengujian Pembungkusan Baris"
     seed["tunnel_url"] = "https://demo.example.com"
     tree = build_topology_tree(seed, max_line_chars=max_chars)
@@ -72,7 +72,7 @@ def test_topology_tree_respects_max_a4_line_width():
 
 def test_storage_estimates_are_dynamic_from_policy():
     policy = load_policy()
-    seed = build_Demo Site B_seed()
+    seed = build_demo_site_b_seed()
     est = compute_storage_estimates(seed, policy)
     assert est["prio_cams"] == 8
     assert est["ondemand_cams"] == 4
@@ -85,10 +85,10 @@ def test_multi_kitchen_db_and_per_kitchen_pdf_generation(tmp_path: Path):
     reports_dir = tmp_path / "reports"
     init_db(db_file)
 
-    k1 = upsert_kitchen(build_Demo Site B_seed(), db_path=db_file)
+    k1 = upsert_kitchen(build_demo_site_b_seed(), db_path=db_file)
     assert k1["sppg_id"] == "DEMO0002"
     assert k1["camera_count"] == 12
-    assert k1["folder_name"] == "003_DEMO0002_SPPG_Demo Site B_3"
+    assert k1["folder_name"] == "003_DEMO0002_SPPG_demo_site_b_3"
 
     k2 = upsert_kitchen(
         {
@@ -196,7 +196,7 @@ def test_generate_mediamtx_yml_hybrid_and_anti_v380_timeout():
     assert "cam_01_sub:\n    record: no" in yml
 
 
-def test_storage_manager_classifies_Demo Site B_layout_and_protects_os(tmp_path: Path):
+def test_storage_manager_classifies_demo_site_b_layout_and_protects_os(tmp_path: Path):
     from wizard.storage_manager import (
         enroll_overflow_directory,
         parse_lsblk_inventory,
@@ -472,7 +472,7 @@ def test_optional_handover_proof_photo_appendix_and_validation(tmp_path: Path):
 
     db_file = tmp_path / "proof.db"
     init_db(db_file)
-    upsert_kitchen(build_Demo Site B_seed(), db_path=db_file)
+    upsert_kitchen(build_demo_site_b_seed(), db_path=db_file)
 
     # Valid 1x1 PNG
     tiny_png = base64.b64decode(
@@ -629,7 +629,7 @@ def test_agent_token_extractor_full_command_and_per_uid_temp_path():
     assert "install/ixXn8Q3B6fZFkffYIeNbjw_eMQuUmpkh" in plan["agent_cmd"]
 
 
-def test_bootstrap_db_zero_Demo Site B_leak_and_config_sync(tmp_path: Path, monkeypatch):
+def test_bootstrap_db_zero_demo_site_b_leak_and_config_sync(tmp_path: Path, monkeypatch):
     import json
     from wizard.app import bootstrap_kitchen_db, collect_live_kitchen_telemetry
 
@@ -890,7 +890,7 @@ def test_indonesia_professional_pricing_engine_discounts_and_1page_invoice_pdf(t
     db_file = tmp_path / "pricing_inv.db"
     reports_dir = tmp_path / "reports"
     init_db(db_file)
-    seed = build_Demo Site B_seed()
+    seed = build_demo_site_b_seed()
     seed["sppg_id"] = "PRCTST01"
     seed["kitchen_name"] = "SPPG Uji Standar Profesional"
     seed["invoice_subtotal_idr"] = pro_kaltara["payable_subtotal_idr"]
@@ -960,7 +960,7 @@ def test_dedicated_nvr_lshape_wall_engine_and_policy():
 def test_nego_invoice_tag_and_partnership_note_stays_1_page(tmp_path: Path):
     from wizard.doc_engine import render_html_to_pdf, render_invoice_html
 
-    seed = build_Demo Site B_seed()
+    seed = build_demo_site_b_seed()
     seed["camera_count"] = 12
     seed["invoice_no"] = "INV/2026/12/003-NEGO"
     seed["invoice_tag"] = "DOKUMEN NEGO · KEMITRAAN 8 DAPUR"
@@ -1618,7 +1618,7 @@ def test_rbac_slice1_hierarchy_delegation_ceiling_and_rolling_kasppg(tmp_path: P
         assert pol["roles"][sr]["tier"] == 3
 
     # 1. Legacy scalar sessions.json `{token: float_exp}` must transparently upgrade to teknisi session
-    legacy_tok = "legacy_token_Demo Site B_active"
+    legacy_tok = "legacy_token_demo_site_b_active"
     (tmp_path / "sessions.json").write_text(json.dumps({legacy_tok: time.time() + 7200}), encoding="utf-8")
     mod.load_sessions()
     sdata = mod.get_session_data(legacy_tok)
@@ -2631,8 +2631,8 @@ def test_ip_mitigation_slice1_rtsp_keys_and_auto_mac(tmp_path):
     cfg_file.write_text(
         json.dumps(
             {
-                "sppg_id": "EH4JVUII",
-                "kitchen_name": "SPPG Mamburungan",
+                "sppg_id": "DEMO0003",
+                "kitchen_name": "Demo Site C",
                 "cameras": [
                     {
                         "name": "cam_01",
@@ -2714,7 +2714,7 @@ def test_ip_mitigation_slice2_dedicated_nvr_unit_tracking(tmp_path):
     spec.loader.exec_module(mod)
 
     cfg_file = tmp_path / "nvr_config.json"
-    cfg_file.write_text(json.dumps({"sppg_id": "EH4JVUII", "kitchen_name": "SPPG Mamburungan", "cameras": []}), encoding="utf-8")
+    cfg_file.write_text(json.dumps({"sppg_id": "DEMO0003", "kitchen_name": "Demo Site C", "cameras": []}), encoding="utf-8")
 
     mod.CONFIG_FILE = cfg_file
     mod.SETTINGS_FILE = tmp_path / "settings.json"
@@ -3220,10 +3220,76 @@ def test_migrate_rbac_tier2_idempotent_and_preserves_admin_password(tmp_path: Pa
     assert data2["users"]["sysadmin"]["password_hash"] == data["users"]["sysadmin"]["password_hash"]
 
 
+def test_anti_oom_and_log_hardening_script_and_vm_provisioner():
+    """Verify permanent Anti-OOM, kernel.panic=10, swap, rsyslog disable & MemoryMax script and vm_provisioner integration."""
+    import subprocess
+
+    script_path = (Path(__file__).resolve().parent.parent / "scripts/harden_anti_oom_log.sh")
+    assert script_path.exists()
+    subprocess.check_call(["bash", "-n", str(script_path)])
+    s_txt = script_path.read_text(encoding="utf-8")
+    for token in (
+        "kernel.panic = 10",
+        "vm.panic_on_oom = 0",
+        "SystemMaxUse=100M",
+        "rsyslog",
+        "MemoryMax=",
+        "swapfile_bgn",
+        "bgn-zram-swap",
+    ):
+        assert token in s_txt, f"Missing {token} in harden_anti_oom_log.sh"
+
+    vp_txt = (Path(__file__).resolve().parent.parent / "wizard/vm_provisioner.py").read_text(encoding="utf-8")
+    assert "kernel.panic = 10" in vp_txt
+    assert "vm.panic_on_oom = 0" in vp_txt
 
 
+def test_ux_rec_cam_scroll_and_live_card_inline_rename():
+    """Verify Tab Rekaman horizontal scroll fix (cam 7+) and inline camera rename on Live View cards (Tier 1 & kasppg)."""
+    html = (Path(__file__).resolve().parent.parent / "nvr-web/index.html").read_text(encoding="utf-8")
+    assert ".h-scroll {" in html and "min-width: 0;" in html
+    assert "scrollStrip('rec-cam-pills', -240)" in html
+    assert "scrollStrip('rec-cam-pills', 240)" in html
+    assert "scrollStrip('rec-date-pills', -240)" in html
+    assert "scrollStrip('rec-date-pills', 240)" in html
+    assert "function canRenameCamera()" in html
+    snap_part = html.split("function _buildSnapCardHtml", 1)[1].split("function _buildLiveCardHtml", 1)[0]
+    live_part = html.split("function _buildLiveCardHtml", 1)[1].split("function renderCameras", 1)[0]
+    assert "renameCameraLabel(" in snap_part
+    assert "renameCameraLabel(" in live_part
+
+    srv = (Path(__file__).resolve().parent.parent / "nvr-web/server.py").read_text(encoding="utf-8")
+    lbl_block = srv.split('if self.path == "/api/cameras/label":', 1)[1][:350]
+    assert '"cameras:manage"' in lbl_block and '"kasppg"' in lbl_block
 
 
+def test_slice_a_p0_trust_killers_favicon_branding_login_and_rtsp_guard():
+    """Slice A (P0 Trust Killers): brand favicon 200, custom error page, version_string, title inject, login eye+spinner, WAN :8090 & empty RTSP guard."""
+    srv = (Path(__file__).resolve().parent.parent / "nvr-web/server.py").read_text(encoding="utf-8")
+    assert "def version_string(self):" in srv
+    assert "def send_error(self," in srv
+    assert '"/favicon.ico", "/favicon.svg"' in srv
+    assert "<title>{kname} — NVR</title>" in srv
+
+    html = (Path(__file__).resolve().parent.parent / "nvr-web/index.html").read_text(encoding="utf-8")
+    assert 'href="/favicon.svg"' in html
+    assert "function toggleLoginPass()" in html
+    assert "Memeriksa..." in html
+    assert "isLanHost" in html
+    assert html.count("c.rtsp_local ?") >= 2
 
 
+def test_slice_b_p1_enterprise_polish_no_native_popups_and_honest_30d():
+    """Slice B (P1 Enterprise Polish): 0 native alert/confirm/prompt, custom modal, honest 30d Cloud retention, reconnect btn."""
+    import re
 
+    html = (Path(__file__).resolve().parent.parent / "nvr-web/index.html").read_text(encoding="utf-8")
+    native_popups = re.findall(r"\b(alert|confirm|prompt)\s*\(", html)
+    assert native_popups == [], f"Found remaining native browser popups: {native_popups}"
+    assert 'id="ui-dialog-modal"' in html
+    assert "function uiConfirm(" in html
+    assert "function uiPrompt(" in html
+    assert "☁️ 30 hr" in html
+    assert "↻ Coba Sambungkan" in html
+    non_comment_lines = [l for l in html.splitlines() if not l.strip().startswith("//")]
+    assert not any("policy_state.json" in l for l in non_comment_lines), "policy_state.json leaked into UI text"

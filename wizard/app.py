@@ -39,7 +39,7 @@ from wizard.db import (
     init_db,
     list_kitchens,
     load_policy,
-    seed_Demo Site B_if_empty,
+    seed_demo_site_b_if_empty,
     update_handover_proof,
     update_payment_status,
     upsert_kitchen,
@@ -369,7 +369,7 @@ def bootstrap_kitchen_db(
     """Initialize SQLite cleanly on startup without leaking sample kitchen records to new deployments."""
     resolved_db = init_db(db_path)
     if os.environ.get("BGN_SEED_SAMPLE", "").strip() == "1":
-        seeded = seed_Demo Site B_if_empty(resolved_db)
+        seeded = seed_demo_site_b_if_empty(resolved_db)
         return {"db_path": str(resolved_db), "seeded_sample": bool(seeded), "synced_from_config": False}
 
     if list_kitchens(resolved_db):

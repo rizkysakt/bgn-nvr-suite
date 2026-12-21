@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
   <title>BGN Local NVR Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="alternate icon" href="/favicon.ico" />
   <style>
     :root, [data-theme="midnight"] {
       --bg: #0b1120; --bg-alt: #111827; --card: #162033; --card-hover: #1e293b;
@@ -41,6 +43,8 @@
     }
     .btn { transition: transform .1s ease, background .15s ease, border-color .15s ease; }
     .btn:active { transform: scale(0.97); }
+    .loading-pulse { animation: bgnPulse 1.4s ease-in-out infinite; }
+    @keyframes bgnPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
     @media (max-width: 640px) {
       #rec-cam-pills .btn, #rec-date-pills .btn, #rec-hourly-list .btn { min-height: 36px; }
       #rec-timeline { height: 48px !important; }
@@ -344,9 +348,14 @@
     video#player { width: 100%; max-height: 460px; background: #000; border-radius: 10px; margin-bottom: 12px; }
     label.chk { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; }
 
-    .h-scroll { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+    .h-scroll { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; min-width: 0; max-width: 100%; scroll-behavior: smooth; scrollbar-width: none; padding-bottom: 2px; }
     .h-scroll::-webkit-scrollbar { display: none; }
     .h-scroll > * { flex-shrink: 0; }
+    @media (pointer: fine) {
+      .h-scroll { scrollbar-width: thin; scrollbar-color: var(--border) transparent; padding-bottom: 6px; }
+      .h-scroll::-webkit-scrollbar { display: block; height: 5px; }
+      .h-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+    }
     .mobile-only { display: none; }
     .snap-overlay {
       position: absolute; top: 6px; left: 6px; z-index: 2;
@@ -549,9 +558,12 @@
       <div class="login-logo">NVR</div>
       <h2 id="login-kitchen-title">BGN Local NVR</h2>
       <p>Masuk untuk mengakses Live View, PTZ & Rekaman</p>
-      <input id="login-user" placeholder="Username" value="admin" required />
-      <input id="login-pass" type="password" placeholder="Password" required />
-      <button class="btn primary" type="submit">Masuk</button>
+      <input id="login-user" placeholder="Username" value="admin" autocomplete="username" required />
+      <div style="position:relative; margin-bottom:12px;">
+        <input id="login-pass" type="password" placeholder="Password" autocomplete="current-password" style="margin-bottom:0; padding-right:42px;" required />
+        <button type="button" id="btn-toggle-pass" onclick="toggleLoginPass()" aria-label="Tampilkan password" title="Tampilkan / sembunyikan password" style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--muted); cursor:pointer; font-size:1rem; padding:4px 6px;">👁️</button>
+      </div>
+      <button id="btn-login-submit" class="btn primary" type="submit">Masuk</button>
       <div id="login-err" style="color:var(--err); font-size:0.82rem; margin-top:10px;"></div>
     </form>
   </div>
@@ -582,6 +594,19 @@
       <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
         <button class="btn" type="button" onclick="closeKioskElevateModal()">Batal</button>
         <button class="btn primary" type="button" onclick="submitKioskElevate()">🔓 Masuk Pejabat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable dark-mode Confirm / Prompt dialog (replaces native alert/confirm/prompt) -->
+  <div id="ui-dialog-modal" class="modal-backdrop" style="display:none; z-index:1400;" onclick="if(event.target===this)_resolveUiDialog(null)">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="ui-dialog-title">
+      <h3 id="ui-dialog-title" style="margin-bottom:6px;">Konfirmasi</h3>
+      <p id="ui-dialog-msg" style="font-size:0.86rem; color:var(--muted); white-space:pre-line; line-height:1.45;"></p>
+      <input id="ui-dialog-input" style="display:none; width:100%; margin-top:10px;" />
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;">
+        <button id="ui-dialog-cancel" class="btn" type="button" onclick="_resolveUiDialog(null)">Batal</button>
+        <button id="ui-dialog-ok" class="btn primary" type="button" onclick="_submitUiDialog()">Lanjutkan</button>
       </div>
     </div>
   </div>
@@ -633,8 +658,8 @@
         <h1 id="brand-kitchen-title">BGN Local NVR</h1>
       </div>
       <div class="header-right">
-        <div class="stats" id="stats">Memuat...</div>
-        <span id="role-badge" class="role-pill" title="Role & identitas sesi aktif">👤 Memuat...</span>
+        <div class="stats loading-pulse" id="stats">Memuat...</div>
+        <span id="role-badge" class="role-pill loading-pulse" title="Role & identitas sesi aktif">👤 Memuat...</span>
         <button class="btn" id="btn-password" style="padding:4px 9px; font-size:0.76rem;" onclick="openPasswordModal()" title="Ganti password akun sendiri">🔑 Password</button>
         <button class="btn" id="btn-kiosk-elevate" style="display:none; padding:4px 10px; font-size:0.78rem;" onclick="openKioskElevateModal()" title="Naik dari mode Kiosk ke akun bernama">🔓 Masuk Pejabat</button>
         <button class="btn" id="btn-kiosk-lock" style="display:none; padding:4px 10px; font-size:0.78rem;" onclick="lockBackToKiosk()" title="Kembalikan layar ke mode monitor Kiosk 24/7">🔒 Kembali ke Kiosk</button>
@@ -661,7 +686,10 @@
 
     <main>
       <div id="watchdog-alert" class="panel" style="display:none; border-color:var(--err); background:color-mix(in srgb, var(--err) 12%, var(--card)); padding:10px 14px; font-size:0.86rem;">
-        🔄 <b>Koneksi ke server NVR terputus sementara</b> — sistem sedang menyambungkan ulang otomatis...
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span>🔄 <b>Koneksi ke server NVR terputus sementara</b> — sistem sedang menyambungkan ulang otomatis...</span>
+          <button class="btn primary" style="padding:3px 10px; font-size:0.78rem; flex-shrink:0;" onclick="loadStatus()">↻ Coba Sambungkan</button>
+        </div>
       </div>
       <div id="disk-alert" class="panel" style="display:none; border-color:var(--warn); background:color-mix(in srgb, var(--warn) 10%, var(--card)); padding:10px 14px; font-size:0.86rem;"></div>
       <section id="tab-live" class="tab active">
@@ -760,18 +788,22 @@
       </section>
 
       <section id="tab-recordings" class="tab">
-        <div class="panel" style="display:flex; flex-direction:column; gap:14px;">
-          <!-- 1. Pemilih Kamera (Horizontal Scroll di HP) -->
-          <div style="display:flex; align-items:center; gap:8px;">
+        <div class="panel" style="display:flex; flex-direction:column; gap:14px; min-width:0;">
+          <!-- 1. Pemilih Kamera (Horizontal Scroll di HP & Desktop) -->
+          <div style="display:flex; align-items:center; gap:6px; min-width:0;">
             <span style="font-size:0.8rem; color:var(--muted); font-weight:600; flex-shrink:0;">Kamera:</span>
-            <div id="rec-cam-pills" class="h-scroll" style="flex:1;"></div>
-            <button class="btn" style="flex-shrink:0; padding:6px 10px;" onclick="loadRecordings()" title="Refresh">↻</button>
+            <button class="btn" style="flex-shrink:0; padding:6px 8px;" onclick="scrollStrip('rec-cam-pills', -240)" title="Geser kamera ke kiri" aria-label="Geser kamera ke kiri">◀</button>
+            <div id="rec-cam-pills" class="h-scroll" style="flex:1; min-width:0;"></div>
+            <button class="btn" style="flex-shrink:0; padding:6px 8px;" onclick="scrollStrip('rec-cam-pills', 240)" title="Geser kamera ke kanan" aria-label="Geser kamera ke kanan">▶</button>
+            <button class="btn" style="flex-shrink:0; padding:6px 10px;" onclick="loadRecordings()" title="Refresh" aria-label="Refresh rekaman">↻</button>
           </div>
 
-          <!-- 2. Strip Tanggal Ber-Indikator (Horizontal Scroll di HP) -->
-          <div style="display:flex; align-items:center; gap:8px;">
+          <!-- 2. Strip Tanggal Ber-Indikator (Horizontal Scroll di HP & Desktop) -->
+          <div style="display:flex; align-items:center; gap:6px; min-width:0;">
             <span style="font-size:0.8rem; color:var(--muted); font-weight:600; flex-shrink:0;">Tanggal:</span>
-            <div id="rec-date-pills" class="h-scroll" style="flex:1;"></div>
+            <button class="btn" style="flex-shrink:0; padding:6px 8px;" onclick="scrollStrip('rec-date-pills', -240)" title="Geser tanggal ke kiri" aria-label="Geser tanggal ke kiri">◀</button>
+            <div id="rec-date-pills" class="h-scroll" style="flex:1; min-width:0;"></div>
+            <button class="btn" style="flex-shrink:0; padding:6px 8px;" onclick="scrollStrip('rec-date-pills', 240)" title="Geser tanggal ke kanan" aria-label="Geser tanggal ke kanan">▶</button>
           </div>
 
           <!-- 3. Player (Sticky di HP) + Kontrol Cepat -->
@@ -1193,7 +1225,7 @@
           <ul style="margin:6px 0 0 20px; font-size:0.9rem;">
             <li>Kamera direkam otomatis ke penyimpanan aktif (Tier 1) dan dapat dipasangkan dengan partisi kosong / HDD tambahan sebagai <b>Tier 2 Overflow</b> melalui Setup Wizard (<code>:8090/#storage</code>).</li>
             <li>Saring rekaman berdasarkan <b>Kamera</b>, <b>Tanggal</b>, dan <b>Timeline 24 Jam</b>, lalu klik <b>Putar</b> atau <b>Unduh 1 Jam Utuh</b>.</li>
-            <li><b>Auto-Cleanup Dinamis:</b> Jika pemakaian disk melampaui ambang kebijakan (<code>policy_state.json</code>, default 85%), klip terlama dipindahkan terkompresi ke Tier 2 atau dibersihkan otomatis.</li>
+            <li><b>Auto-Cleanup Dinamis:</b> Jika pemakaian disk melampaui ambang kebijakan (kebijakan standar sistem, default 85%), klip terlama dipindahkan terkompresi ke Tier 2 atau dibersihkan otomatis.</li>
           </ul>
 
           <h3 style="margin-top:16px; color:var(--accent);">3. Kelola Kamera & Integrasi BGN</h3>
@@ -1765,6 +1797,76 @@
       applyCleanCards(next, true);
     }
 
+    let _uiDialogResolver = null;
+    let _uiDialogMode = 'confirm';
+
+    function _resolveUiDialog(val) {
+      const m = document.getElementById('ui-dialog-modal');
+      if (m) m.style.display = 'none';
+      const fn = _uiDialogResolver;
+      _uiDialogResolver = null;
+      if (fn) fn(val);
+    }
+
+    function _submitUiDialog() {
+      if (_uiDialogMode === 'prompt') {
+        const inp = document.getElementById('ui-dialog-input');
+        _resolveUiDialog(inp ? inp.value : '');
+      } else {
+        _resolveUiDialog(true);
+      }
+    }
+
+    function uiConfirm(msg, { title = 'Konfirmasi', okText = 'Lanjutkan', danger = false } = {}) {
+      return new Promise((resolve) => {
+        if (_uiDialogResolver) _resolveUiDialog(null);
+        _uiDialogMode = 'confirm';
+        _uiDialogResolver = (v) => resolve(Boolean(v));
+        const m = document.getElementById('ui-dialog-modal');
+        const t = document.getElementById('ui-dialog-title');
+        const p = document.getElementById('ui-dialog-msg');
+        const inp = document.getElementById('ui-dialog-input');
+        const ok = document.getElementById('ui-dialog-ok');
+        if (!m) { resolve(false); return; }
+        t.textContent = title;
+        p.textContent = msg;
+        inp.style.display = 'none';
+        ok.textContent = okText;
+        ok.className = danger ? 'btn danger' : 'btn primary';
+        m.style.display = 'flex';
+        setTimeout(() => ok.focus(), 20);
+      });
+    }
+
+    function uiPrompt(title, msg, defaultVal = '', { placeholder = '', okText = 'Simpan' } = {}) {
+      return new Promise((resolve) => {
+        if (_uiDialogResolver) _resolveUiDialog(null);
+        _uiDialogMode = 'prompt';
+        _uiDialogResolver = (v) => resolve(v === null ? null : String(v));
+        const m = document.getElementById('ui-dialog-modal');
+        const t = document.getElementById('ui-dialog-title');
+        const p = document.getElementById('ui-dialog-msg');
+        const inp = document.getElementById('ui-dialog-input');
+        const ok = document.getElementById('ui-dialog-ok');
+        if (!m) { resolve(null); return; }
+        t.textContent = title;
+        p.textContent = msg;
+        inp.value = defaultVal || '';
+        inp.placeholder = placeholder || '';
+        inp.style.display = 'block';
+        ok.textContent = okText;
+        ok.className = 'btn primary';
+        m.style.display = 'flex';
+        setTimeout(() => { inp.focus(); inp.select(); }, 20);
+      });
+    }
+
+    document.addEventListener('keydown', (ev) => {
+      if (!_uiDialogResolver) return;
+      if (ev.key === 'Escape') { ev.preventDefault(); _resolveUiDialog(null); }
+      else if (ev.key === 'Enter' && _uiDialogMode === 'prompt') { ev.preventDefault(); _submitUiDialog(); }
+    });
+
     let fsToastTimer = null;
     function showFsToast(msg) {
       const el = document.getElementById('fs-toast');
@@ -2034,7 +2136,7 @@
 
     function openPasswordModal() {
       if (!meState || meState.is_kiosk) {
-        alert('Silakan masuk dengan akun bernama untuk mengganti password.');
+        showFsToast('ℹ️ Silakan masuk dengan akun bernama untuk mengganti password.');
         return;
       }
       ['modal-pwd-old', 'modal-pwd-new'].forEach(id => {
@@ -2180,22 +2282,43 @@
       }
     }
 
+    function toggleLoginPass() {
+      const inp = document.getElementById('login-pass');
+      const btn = document.getElementById('btn-toggle-pass');
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      if (btn) {
+        btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+        btn.textContent = show ? '🙈' : '👁️';
+      }
+    }
+
     async function doLogin(e) {
       e.preventDefault();
-      document.getElementById('login-err').textContent = '';
+      const errEl = document.getElementById('login-err');
+      const btn = document.getElementById('btn-login-submit');
+      errEl.textContent = '';
       const username = document.getElementById('login-user').value.trim();
       const password = document.getElementById('login-pass').value;
-      const res = await apiFetch('/api/login', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({username, password})
-      });
-      const d = await res.json();
-      if (!d.ok) {
-        document.getElementById('login-err').textContent = d.error || 'Login gagal';
-        return;
+      if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa...'; }
+      try {
+        const res = await apiFetch('/api/login', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({username, password})
+        });
+        const d = await res.json();
+        if (!d.ok) {
+          errEl.textContent = d.error || 'Login gagal';
+          return;
+        }
+        document.getElementById('login-pass').value = '';
+        checkAuth();
+      } catch (err) {
+        errEl.textContent = 'Koneksi ke server terputus. Silakan coba lagi.';
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Masuk'; }
       }
-      document.getElementById('login-pass').value = '';
-      checkAuth();
     }
 
     async function doLogout() {
@@ -2547,17 +2670,17 @@
 
     async function deleteAccessUser(username) {
       if (!hasAnyPerm(['users:manage_all', 'users:manage_staff'])) return;
-      if (!confirm(`Hapus akun '${username}'? Seluruh sesi aktif akun tersebut langsung dicabut.`)) return;
+      if (!await uiConfirm(`Hapus akun '${username}'? Seluruh sesi aktif akun tersebut langsung dicabut.`, { title: 'Hapus Akun', okText: 'Hapus', danger: true })) return;
       try {
         const res = await apiFetch('/api/users/' + encodeURIComponent(username), {method: 'DELETE'});
         if (res.status === 401) return checkAuth();
         const d = await readApiJson(res);
-        if (!d.ok) return alert('Gagal menghapus akun: ' + (d.error || 'Error'));
+        if (!d.ok) return showFsToast('❌ Gagal menghapus akun: ' + (d.error || 'Error'));
         if (accessEditingUsername === username) resetAccessUserForm();
         await loadAccessUsers();
         const msg = document.getElementById('access-user-msg');
         if (msg) { msg.style.color = 'var(--ok)'; msg.textContent = `Akun ${username} dihapus & sesi aktif dicabut.`; }
-      } catch (e) { alert('Gagal terhubung ke server.'); }
+      } catch (e) { showFsToast('❌ Gagal terhubung ke server.'); }
     }
 
     async function toggleKasppgDelegation() {
@@ -2603,7 +2726,7 @@
       const cams = parseCameraTokens(document.getElementById('kasppg-cams')?.value || '');
       if (!username) { setMsg('Username pejabat Ka. SPPG baru wajib diisi.', true); return; }
       if (pass.length < 6) { setMsg('Password minimal 6 karakter.', true); return; }
-      if (!confirm(`Rolling / ganti Kepala SPPG ke '${username}'? Akun Ka. SPPG lama & seluruh sesinya langsung dinonaktifkan.`)) return;
+      if (!await uiConfirm(`Rolling / ganti Kepala SPPG ke '${username}'? Akun Ka. SPPG lama & seluruh sesinya langsung dinonaktifkan.`, { title: 'Ganti Kepala SPPG', okText: 'Ganti' })) return;
       setMsg('Memproses rolling Ka. SPPG...', false);
       try {
         const res = await apiFetch('/api/users/kasppg-rolling', {
@@ -2632,7 +2755,7 @@
     async function freezeKasppg() {
       const msg = document.getElementById('kasppg-roll-msg');
       const setMsg = (t, err) => { if (msg) { msg.style.color = err ? 'var(--err)' : 'var(--ok)'; msg.textContent = t; } };
-      if (!confirm('Bekukan semua akun Kepala SPPG aktif? Seluruh sesi Ka. SPPG langsung dicabut. Akun tidak dihapus.')) return;
+      if (!await uiConfirm('Bekukan semua akun Kepala SPPG aktif? Seluruh sesi Ka. SPPG langsung dicabut. Akun tidak dihapus.', { title: 'Bekukan Akun Ka. SPPG', okText: 'Bekukan', danger: true })) return;
       setMsg('Membekukan akun Ka. SPPG...', false);
       try {
         const res = await apiFetch('/api/users/kasppg-rolling', {
@@ -2696,7 +2819,7 @@
       const msg = document.getElementById('access-rd-msg');
       const role = document.getElementById('access-rd-role')?.value || '';
       if (!role) return;
-      if (!confirm(`Reset preset role ${role} ke default policy_state.json?`)) return;
+      if (!await uiConfirm(`Reset preset role ${role} ke kebijakan standar sistem?`, { title: 'Reset Preset Role', okText: 'Reset' })) return;
       if (msg) { msg.style.color = 'var(--muted)'; msg.textContent = 'Mereset preset role...'; }
       try {
         const res = await apiFetch('/api/users/role-defaults', {
@@ -2961,16 +3084,22 @@
         const sipgnPill = `<span class="pill hide-mobile ${bgn.agent_ok ? 'bgn-ok' : 'bgn-warn'}" title="Agen SIPGN BGN (${escHtml(bgn.agent_state || 'unknown')}${bgn.agent_status ? ' · ' + escHtml(bgn.agent_status) : ''})">📡 SIPGN <b>${bgn.agent_ok ? (bgn.sipgn_total ? bgn.sipgn_total + ' OK' : 'AKTIF') : 'OFF'}</b></span>`;
         const totalFree = d.total_free_gb ?? d.free_gb ?? 0;
         const effFree = d.effective_free_gb ?? totalFree;
-        document.getElementById('stats').innerHTML =
+        const statsEl = document.getElementById('stats');
+        statsEl.classList.remove('loading-pulse');
+        document.getElementById('role-badge')?.classList.remove('loading-pulse');
+        statsEl.innerHTML =
           `<span class="pill">📹 <b>${camerasData.length}</b></span>` +
           vpnPill + sipgnPill +
           `<span class="pill hide-mobile">CPU <b>${h.cpu_percent ?? 0}%</b></span>` +
           `<span class="pill hide-mobile">RAM <b>${h.mem_percent ?? 0}%</b></span>` +
           tempPill +
           `<span class="pill" title="Tier 1: ${d.free_gb ?? 0} GB | Tier 2+: ${d.tier2_free_gb ?? 0} GB | Efektif: ${effFree} GB">💾 <b>${totalFree} GB</b></span>`;
+        const cs = data.cloud_summary || {};
+        const cloudActive = Boolean(cs.enabled && cs.auth_ok !== false);
         const ws = document.getElementById('wall-stats');
         if (ws) {
-          ws.textContent = `📹 ${online}/${camerasData.length} · 💾 ${totalFree} GB (~${d.est_days ?? 0} hr) · VPN ${bgn.vpn_ok ? 'OK' : 'OFF'} · SIPGN ${bgn.agent_ok ? 'OK' : 'OFF'}`;
+          const retLabel = cloudActive ? '☁️ 30 hr' : `~${d.est_days ?? 0} hr`;
+          ws.textContent = `📹 ${online}/${camerasData.length} · 💾 ${totalFree} GB (${retLabel}) · VPN ${bgn.vpn_ok ? 'OK' : 'OFF'} · SIPGN ${bgn.agent_ok ? 'OK' : 'OFF'}`;
         }
 
         // Estimasi kapasitas dinamis dari server (policy_state.json) + deteksi otomatis partisi kosong/belum terpakai
@@ -2978,13 +3107,14 @@
         const unusedGb = d.unused_storage_gb ?? 0;
         const unusedCnt = d.unused_candidates_count ?? 0;
         const projDays = d.projected_days_with_unused ?? estDays;
+        const isLanHost = /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(host);
         const unusedHint = (unusedCnt > 0 && unusedGb >= 8)
           ? `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed var(--border); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">` +
             `<span>💡 <b>Terdeteksi ${unusedCnt} partisi/ruang kosong belum terpakai (+${unusedGb} GB)</b> — jika diaktifkan sebagai Tier 2 Overflow terkompresi, retensi meningkat ke <b>~${projDays} hari</b>!</span>` +
-            `<a href="http://${host}:${wizPort}/#storage" target="_blank" class="btn primary" style="padding:3px 10px; font-size:0.78rem; text-decoration:none;">Kelola Pool Penyimpanan →</a></div>`
+            (isLanHost ? `<a href="http://${host}:${wizPort}/#storage" target="_blank" class="btn primary" style="padding:3px 10px; font-size:0.78rem; text-decoration:none;">Kelola Pool Penyimpanan →</a>` : '') +
+            `</div>`
           : '';
         const alertEl = document.getElementById('disk-alert');
-        const cs = data.cloud_summary || {};
         const cloudAuthErr = Boolean(cs.enabled && cs.auth_ok === false);
         let cloudFullTxt = '';
         let cloudMiniTxt = '';
@@ -2996,7 +3126,7 @@
           cloudFullTxt = ` · ☁️ Cloud 30H: <b>Aktif (${gLbl})</b>`;
           cloudMiniTxt = ' · ☁️ Cloud 30H';
         }
-        if ((d.percent || 0) >= 75 || estDays < 30 || unusedCnt > 0 || online < camerasData.length || cloudAuthErr) {
+        if ((d.percent || 0) >= 75 || (!cloudActive && estDays < 30) || unusedCnt > 0 || online < camerasData.length || cloudAuthErr) {
           const isCrit = cloudAuthErr || (d.percent || 0) >= 90;
           const isWarn = !isCrit && ((d.percent || 0) >= 80 || online < camerasData.length);
           alertEl.style.borderColor = isCrit ? 'rgba(239,68,68,0.6)' : (isWarn ? 'rgba(245,158,11,0.5)' : 'var(--border)');
@@ -3277,25 +3407,25 @@
     }
 
     async function savePrioritySelection() {
-      if (!hasPerm('cameras:manage')) return alert('Role Anda tidak memiliki izin mengatur prioritas kamera.');
+      if (!hasPerm('cameras:manage')) return showFsToast('⛔ Role Anda tidak memiliki izin mengatur prioritas kamera.');
       const selected = [...document.querySelectorAll('.prio-cb:checked')].map(cb => cb.value);
-      if (selected.length > 8) return alert('Maksimal 8 kamera prioritas');
+      if (selected.length > 8) return showFsToast('⚠️ Maksimal 8 kamera prioritas');
       const res = await apiFetch('/api/cameras/priority', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({priority: selected})
       });
       const d = await res.json();
-      if (!d.ok) return alert('Gagal: ' + (d.error || d.message));
+      if (!d.ok) return showFsToast('❌ Gagal: ' + (d.error || d.message));
       closePriorityModal();
       renderedLiveKey = '';
       loadStatus();
     }
 
     function openSwapModal(camName) {
-      if (!hasPerm('cameras:manage')) return alert('Role Anda tidak memiliki izin menukar kamera prioritas.');
+      if (!hasPerm('cameras:manage')) return showFsToast('⛔ Role Anda tidak memiliki izin menukar kamera prioritas.');
       const nonPrio = camerasData.filter(c => !c.priority);
-      if (!nonPrio.length) return alert('Tidak ada kamera non-prioritas untuk ditukar.');
+      if (!nonPrio.length) return showFsToast('ℹ️ Tidak ada kamera non-prioritas untuk ditukar.');
       swapOutName = camName;
       document.getElementById('swap-out-label').textContent = camName;
       const sel = document.getElementById('swap-in-select');
@@ -3314,7 +3444,7 @@
     }
 
     async function confirmSwapCamera() {
-      if (!hasPerm('cameras:manage')) return alert('Role Anda tidak memiliki izin menukar kamera prioritas.');
+      if (!hasPerm('cameras:manage')) return showFsToast('⛔ Role Anda tidak memiliki izin menukar kamera prioritas.');
       const camIn = document.getElementById('swap-in-select').value;
       if (!swapOutName || !camIn) return;
       const res = await apiFetch('/api/cameras/swap-priority', {
@@ -3323,7 +3453,7 @@
         body: JSON.stringify({out: swapOutName, in: camIn})
       });
       const d = await res.json();
-      if (!d.ok) return alert('Gagal tukar: ' + (d.error || d.message));
+      if (!d.ok) return showFsToast('❌ Gagal tukar: ' + (d.error || d.message));
       closeSwapModal();
       renderedLiveKey = '';
       loadStatus();
@@ -3339,10 +3469,18 @@
       mountDirectWhepVideo('vw-' + name, name, corner);
     }
 
+    function canRenameCamera() {
+      return hasPerm('cameras:manage') || Boolean(meState && meState.role === 'kasppg');
+    }
+
     function _buildSnapCardHtml(c, isHero = false, isFocusMode = false) {
       const mIp = (c.source || '').match(/^rtsp:\/\/(?:[^@/]+@)?([^:/]+)/i);
       const ip = mIp ? mIp[1] : '';
       const disp = escHtml(c.display_name || c.name);
+      const rawLabel = String(c.display_name || c.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const renameBtn = canRenameCamera()
+        ? ` <button class="btn" style="padding:2px 6px; font-size:0.72rem;" title="Ganti nama kamera" aria-label="Ganti nama kamera" onclick="event.stopPropagation(); renameCameraLabel('${c.name}', '${rawLabel}')">✏️</button>`
+        : '';
       const subTag = c.display_name && c.display_name !== c.name ? ` <span style="opacity:0.7; font-weight:400; font-size:0.72rem;">(${escHtml(c.name)})</span>` : '';
       const clickHandler = (isFocusMode && !isHero)
         ? `promoteHeroCamera('${c.name}')`
@@ -3356,7 +3494,7 @@
       return `
       <div class="${cardCls}" id="card-${c.name}"${thumbClick} oncontextmenu="openCtxMenu(event, '${c.name}')" ondblclick="openLiveModal('${c.name}', '${c.rtsp_local}')">
         <div class="cam-head">
-          <strong>${heroBadge} ${disp}${subTag} <span class="hide-mobile" style="font-weight:400; font-size:0.75rem; color:var(--muted);">${ip}</span></strong>
+          <strong>${heroBadge} ${disp}${subTag}${renameBtn} <span class="hide-mobile" style="font-weight:400; font-size:0.75rem; color:var(--muted);">${ip}</span></strong>
           <div style="display:flex; gap:5px; align-items:center;">
             <span id="badge-${c.name}" class="badge hide-mobile ${c.snap_ts ? 'on' : 'off'}">${c.snap_ts ? 'AKTIF' : 'MEMUAT'}</span>
             ${isFocusMode && !isHero ? `<button class="btn" style="padding:3px 7px; font-size:0.72rem;" onclick="event.stopPropagation(); promoteHeroCamera('${c.name}')" title="Jadikan Kamera Utama">⭐ Utama</button>` : ''}
@@ -3371,20 +3509,24 @@
         </div>
         <div class="cam-foot snap-foot">
           <span id="age-${c.name}" style="font-size:0.76rem; color:var(--muted);">Menunggu gambar...</span>
-          <button class="btn" style="padding:3px 8px; font-size:0.76rem;" onclick="event.stopPropagation(); copyText('${c.rtsp_local}')">Salin RTSP</button>
+          ${c.rtsp_local ? `<button class="btn" style="padding:3px 8px; font-size:0.76rem;" onclick="event.stopPropagation(); copyText('${c.rtsp_local}')">Salin RTSP</button>` : ''}
         </div>
       </div>`;
     }
 
     function _buildLiveCardHtml(c, isHero = false, isFocusMode = false) {
       const disp = escHtml(c.display_name || c.name);
+      const rawLabel = String(c.display_name || c.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const renameBtn = canRenameCamera()
+        ? ` <button class="btn" style="padding:2px 6px; font-size:0.72rem;" title="Ganti nama kamera" aria-label="Ganti nama kamera" onclick="event.stopPropagation(); renameCameraLabel('${c.name}', '${rawLabel}')">✏️</button>`
+        : '';
       const cardCls = isHero ? 'cam-card cam-hero' : (isFocusMode ? 'cam-card cam-thumb' : 'cam-card');
       const heroBadge = isHero ? '<span class="hero-pill">★ UTAMA</span>' : '';
       const thumbClick = (isFocusMode && !isHero) ? ` onclick="promoteHeroCamera('${c.name}')"` : '';
       return `
       <div class="${cardCls}" id="card-${c.name}"${thumbClick} oncontextmenu="openCtxMenu(event, '${c.name}')" ondblclick="openLiveModal('${c.name}', '${c.rtsp_local}')">
         <div class="cam-head">
-          <strong>${heroBadge} ${c.priority ? '★ ' : ''}${disp}</strong>
+          <strong>${heroBadge} ${c.priority ? '★ ' : ''}${disp}${renameBtn}</strong>
           <div style="display:flex; gap:6px; align-items:center;">
             <span id="badge-${c.name}" class="badge ${c.ready ? 'on' : 'off'}">${c.ready ? 'ONLINE' : (c.priority ? 'MENYAMBUNG' : 'ON-DEMAND')}</span>
             ${isFocusMode && !isHero ? `<button class="btn" style="padding:4px 8px;" onclick="promoteHeroCamera('${c.name}')">⭐ Utama</button>` : ''}
@@ -3404,7 +3546,7 @@
             <button class="ptz-btn" title="Kanan" onclick="ptzMove('${c.name}','right')">▶</button>
             <button class="ptz-btn stop" title="Stop" onclick="ptzMove('${c.name}','stop')">■</button>
           </div>
-          <button class="btn" onclick="copyText('${c.rtsp_local}')">Salin RTSP</button>
+          ${c.rtsp_local ? `<button class="btn" onclick="copyText('${c.rtsp_local}')">Salin RTSP</button>` : ''}
         </div>
       </div>`;
     }
@@ -3662,14 +3804,14 @@
         body: JSON.stringify({name, source})
       });
       const d = await res.json();
-      if (!d.ok) return alert('Gagal: ' + (d.error || 'Unknown error'));
+      if (!d.ok) return showFsToast('❌ Gagal: ' + (d.error || 'Unknown error'));
       cancelEditCamera();
       renderedLiveKey = '';
       loadStatus();
     }
 
     async function deleteCamera(name) {
-      if (!confirm('Hapus kamera ' + name + '?')) return;
+      if (!await uiConfirm('Hapus kamera ' + name + '?', { title: 'Hapus Kamera', okText: 'Hapus', danger: true })) return;
       await apiFetch('/api/cameras/' + encodeURIComponent(name), {method: 'DELETE'});
       renderedLiveKey = '';
       loadStatus();
@@ -3789,6 +3931,19 @@
       renderRecordings();
     }
 
+    function scrollStrip(id, delta) {
+      const el = document.getElementById(id);
+      if (el) el.scrollBy({ left: delta, behavior: 'smooth' });
+    }
+
+    document.addEventListener('wheel', (ev) => {
+      const hs = ev.target && ev.target.closest ? ev.target.closest('.h-scroll') : null;
+      if (hs && hs.scrollWidth > hs.clientWidth && Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
+        ev.preventDefault();
+        hs.scrollLeft += ev.deltaY;
+      }
+    }, { passive: false });
+
     function toggleRecClipDetails() {
       recShowClipDetails = !recShowClipDetails;
       renderRecordings();
@@ -3807,7 +3962,9 @@
       camBox.innerHTML = cams.map(c => {
         const list = recordingsData.filter(r => r.camera === c);
         const totalMb = list.reduce((a, b) => a + (b.size_mb || 0), 0).toFixed(1);
-        return `<button class="btn ${c === recSelectedCam ? 'primary' : ''}" onclick="selectRecCam('${c}')">${c} <span style="opacity:0.75; font-size:0.75rem;">(${list.length} · ${totalMb}MB)</span></button>`;
+        const camObj = camerasData.find(x => x.name === c);
+        const camLabel = escHtml((camObj && camObj.display_name) || c);
+        return `<button class="btn ${c === recSelectedCam ? 'primary' : ''}" title="${escHtml(c)}" onclick="selectRecCam('${c}')">${camLabel} <span style="opacity:0.75; font-size:0.75rem;">(${list.length} · ${totalMb}MB)</span></button>`;
       }).join('');
 
       const camRecs = recordingsData.filter(r => r.camera === recSelectedCam);
@@ -3897,7 +4054,7 @@
         </div>
       ` : '';
 
-      listEl.innerHTML = `<div class="h-scroll">${hourPills}</div>${actionBar}${clipsHtml}`;
+      listEl.innerHTML = `<div class="h-scroll" style="min-width:0;">${hourPills}</div>${actionBar}${clipsHtml}`;
     }
 
     function playRecIndex(idx, seekOffsetSec = 0) {
@@ -4061,7 +4218,7 @@
         showFsToast('⛔ Role Anda tidak memiliki izin menghapus rekaman.');
         return;
       }
-      if (!confirm('Hapus file rekaman ' + rel + '?')) return;
+      if (!await uiConfirm('Hapus file rekaman ' + rel + '?', { title: 'Hapus Rekaman', okText: 'Hapus', danger: true })) return;
       try {
         const res = await apiFetch('/api/recordings/' + encodeURIComponent(rel), {method: 'DELETE'});
         if (!res.ok) {
@@ -4083,16 +4240,21 @@
     }
 
     async function renameCameraLabel(name, currentLabel) {
-      const next = prompt(`Masukkan label tampilan untuk ${name} (misal: Area Masak / Gudang Bahan).\nPath RTSP/SIPGN "${name}" tidak akan berubah.\nKosongkan untuk reset ke default:`, currentLabel || '');
+      const next = await uiPrompt('Ganti Nama Kamera', `Label tampilan untuk ${name} (misal: Area Masak / Gudang Bahan).\nKosongkan untuk reset ke default.`, currentLabel || '', { placeholder: 'Contoh: Area Masak' });
       if (next === null) return;
       const res = await apiFetch('/api/cameras/label', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({name, label: next.trim()})
       });
       const d = await res.json();
-      if (!d.ok) return alert('Gagal mengubah label: ' + (d.error || 'Error'));
+      if (!d.ok) {
+        showFsToast('❌ Gagal mengubah label: ' + (d.error || 'Error'));
+        return;
+      }
+      showFsToast('✅ Nama kamera diperbarui');
       renderedLiveKey = '';
-      loadStatus();
+      await loadStatus();
+      if (recordingsData.length) renderRecordings();
     }
 
     async function loadSettings() {
@@ -4163,7 +4325,7 @@
 
     function copyAiApiKey() {
       const val = (document.getElementById('ai-api-key')?.value || '').trim();
-      if (!val) return alert('Buat X-AI-Key terlebih dahulu.');
+      if (!val) return showFsToast('⚠️ Buat X-AI-Key terlebih dahulu.');
       copyText(val);
     }
 
@@ -4246,7 +4408,7 @@
     }
 
     async function clearAiEventsUI() {
-      if (!confirm('Bersihkan seluruh log event AI?')) return;
+      if (!await uiConfirm('Bersihkan seluruh log event AI?', { title: 'Bersihkan Log AI', okText: 'Bersihkan', danger: true })) return;
       await apiFetch('/api/ai/events/clear', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
       loadAiEvents();
     }

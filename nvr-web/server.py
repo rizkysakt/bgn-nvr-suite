@@ -3,6 +3,7 @@
 
 import csv
 import hashlib
+import html as html_mod
 import io
 import ipaddress
 import json
@@ -33,6 +34,17 @@ except ImportError:
     _psutil = None
 
 BASE_DIR = Path(__file__).resolve().parent
+_FAVICON_SVG = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    b'<rect width="64" height="64" rx="14" fill="#0f172a"/>'
+    b'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+    b'<stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#38bdf8"/>'
+    b'</linearGradient></defs>'
+    b'<path d="M32 10L50 18V32C50 43.5 42.2 51.4 32 55C21.8 51.4 14 43.5 14 32V18L32 10Z" fill="none" stroke="url(#g)" stroke-width="4"/>'
+    b'<circle cx="32" cy="31" r="8" fill="none" stroke="url(#g)" stroke-width="3.5"/>'
+    b'<circle cx="32" cy="31" r="3" fill="#38bdf8"/>'
+    b'</svg>'
+)
 SUITE_DIR = BASE_DIR.parent
 if str(SUITE_DIR) not in sys.path:
     sys.path.insert(0, str(SUITE_DIR))
@@ -4328,6 +4340,35 @@ class NVRHandler(BaseHTTPRequestHandler):
         perms = set(ctx.get("permissions") or [])
         return bool(perms & {"ai_events:view", "cameras:manage", "settings:manage"})
 
+    def version_string(self):
+        return "BGN-NVR"
+
+    def send_error(self, code, message=None, explain=None):
+        status_int = int(code)
+        msg_txt = html_mod.escape(str(message or HTTPStatus(status_int).phrase))
+        body = (
+            "<!DOCTYPE html><html lang='id'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            f"<title>{status_int} — BGN NVR</title>"
+            "<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
+            "background:#0b1120;color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;padding:20px}"
+            ".card{background:#162033;border:1px solid #26334d;border-radius:16px;padding:28px 32px;max-width:420px;text-align:center}"
+            "h1{margin:0 0 8px;font-size:2rem;color:#38bdf8}p{margin:0 0 18px;color:#94a3b8;font-size:.95rem}"
+            "a{display:inline-block;padding:9px 18px;border-radius:10px;background:#38bdf8;color:#082f49;text-decoration:none;font-weight:700}</style>"
+            f"</head><body><div class='card'><h1>{status_int}</h1><p>{msg_txt}</p>"
+            "<a href='/'>Kembali ke Dashboard</a></div></body></html>"
+        ).encode("utf-8")
+        try:
+            self.send_response(status_int)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def send_json(self, data, status=HTTPStatus.OK, extra_headers=None):
         raw = json.dumps(data).encode("utf-8")
         self.send_response(status)
@@ -4338,7 +4379,10 @@ class NVRHandler(BaseHTTPRequestHandler):
             for k, v in items:
                 self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(raw)
+        try:
+            self.wfile.write(raw)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def do_HEAD(self):
         self.do_GET()
@@ -4347,13 +4391,41 @@ class NVRHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
+        if path in ("/favicon.ico", "/favicon.svg"):
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("Content-Length", str(len(_FAVICON_SVG)))
+            self.end_headers()
+            if self.command != "HEAD":
+                try:
+                    self.wfile.write(_FAVICON_SVG)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+            return
+
         if path == "/" or path == "/index.html":
-            html = (BASE_DIR / "index.html").read_bytes()
+            ident = get_kitchen_identity()
+            kname = html_mod.escape(str(ident.get("kitchen_name") or "BGN Local NVR"))
+            html_str = (BASE_DIR / "index.html").read_text(encoding="utf-8")
+            html_str = html_str.replace(
+                "<title>BGN Local NVR Dashboard</title>",
+                f"<title>{kname} — NVR</title>",
+            )
+            html_str = html_str.replace(
+                '<h2 id="login-kitchen-title">BGN Local NVR</h2>',
+                f'<h2 id="login-kitchen-title">{kname}</h2>',
+            )
+            html = html_str.encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(html)))
             self.end_headers()
-            self.wfile.write(html)
+            if self.command != "HEAD":
+                try:
+                    self.wfile.write(html)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
             return
 
         if path == "/api/me":
@@ -5285,7 +5357,8 @@ class NVRHandler(BaseHTTPRequestHandler):
             return
 
         if self.path == "/api/cameras/label":
-            if not self._require_perm(ctx, "cameras:manage"):
+            if "cameras:manage" not in set(ctx.get("permissions") or []) and ctx.get("role") != "kasppg":
+                self.send_json({"ok": False, "error": "Role Anda tidak memiliki izin mengubah nama kamera"}, HTTPStatus.FORBIDDEN)
                 return
             name = re.sub(r"[^a-zA-Z0-9_-]", "", str(body.get("name", "")).strip())
             label = str(body.get("label", "")).strip()[:64]
