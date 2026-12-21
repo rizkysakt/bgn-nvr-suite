@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>INVOICE {{ k.invoice_no }} — {{ k.kitchen_name }} ({{ k.sppg_id }})</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 10mm 13mm 10mm 13mm;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: #0f172a;
+    font-size: 8.8pt;
+    line-height: 1.42;
+    margin: 0;
+    background: #ffffff;
+  }
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2.5px solid #1e3a8a;
+    padding-bottom: 7px;
+    margin-bottom: 9px;
+  }
+  .inv-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .inv-title {
+    font-size: 21pt;
+    font-weight: 800;
+    color: #1e3a8a;
+    letter-spacing: 0.8px;
+    margin: 0;
+    line-height: 1.05;
+  }
+  .inv-tag {
+    display: inline-block;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+    border-radius: 4px;
+    padding: 2.5px 8px;
+    font-size: 7.4pt;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .inv-sub {
+    color: #475569;
+    font-size: 8.2pt;
+    margin-top: 3px;
+  }
+  .inv-meta {
+    text-align: right;
+    font-size: 8.4pt;
+    line-height: 1.48;
+  }
+  .inv-meta .meta-no {
+    font-weight: 800;
+    color: #0f172a;
+    font-size: 9pt;
+  }
+  .inv-meta .meta-lbl {
+    color: #64748b;
+    margin-right: 10px;
+  }
+  .status-unpaid {
+    color: #b45309;
+    font-weight: 700;
+  }
+  .status-paid {
+    color: #15803d;
+    font-weight: 700;
+  }
+  .parties {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 9px;
+  }
+  .party-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: 7px 10px;
+    font-size: 8.1pt;
+    line-height: 1.38;
+  }
+  .party-box .label {
+    font-size: 7.3pt;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: #1e3a8a;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+  .party-box .name {
+    font-weight: 800;
+    font-size: 9pt;
+    color: #0f172a;
+  }
+  table.items {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.1pt;
+    margin-bottom: 8px;
+  }
+  table.items th, table.items td {
+    border: 1px solid #e2e8f0;
+    padding: 5.5px 7px;
+    vertical-align: top;
+  }
+  table.items th {
+    background: #1e3a8a;
+    color: #ffffff;
+    font-weight: 700;
+    text-align: left;
+    border-color: #1e3a8a;
+  }
+  .num { text-align: right; white-space: nowrap; }
+  .center { text-align: center; }
+  .pkg-title {
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 4px;
+    font-size: 8.6pt;
+  }
+  .pkg-list {
+    margin: 0;
+    padding-left: 14px;
+    color: #334155;
+    font-size: 7.8pt;
+    line-height: 1.36;
+  }
+  .pkg-list li { margin-bottom: 1.5px; }
+  .totals-wrap {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 7px;
+  }
+  .totals-table {
+    width: 340px;
+    border-collapse: collapse;
+    font-size: 8.3pt;
+  }
+  .totals-table td {
+    padding: 3px 9px;
+    border: none;
+  }
+  .totals-table tr.sub-row td {
+    color: #334155;
+  }
+  .totals-table tr.disc-row td.num {
+    color: #15803d;
+    font-weight: 700;
+  }
+  .totals-table tr.grand td {
+    background: #1e3a8a;
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 9.6pt;
+    padding: 5.5px 9px;
+  }
+  .terbilang-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #1e3a8a;
+    padding: 6px 10px;
+    font-size: 8.2pt;
+    margin-bottom: 8px;
+    color: #0f172a;
+  }
+  .bank-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: 7px 10px;
+    margin-bottom: 7px;
+    font-size: 8.1pt;
+  }
+  .bank-box .bank-title {
+    font-size: 7.5pt;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    color: #1e3a8a;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+  .bank-grid {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 3px 12px;
+  }
+  .bank-grid .b-lbl { color: #64748b; }
+  .bank-grid .b-val { font-weight: 700; color: #0f172a; }
+  .pay-note {
+    font-size: 7.6pt;
+    color: #475569;
+    margin-bottom: 7px;
+    line-height: 1.36;
+  }
+  .nego-note {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-left: 3.5px solid #d97706;
+    border-radius: 4px;
+    padding: 5px 9px;
+    font-size: 7.5pt;
+    color: #78350f;
+    margin-bottom: 7px;
+    line-height: 1.35;
+  }
+  .sig-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 44px;
+    margin-top: 4px;
+    break-inside: avoid;
+  }
+  .sig-col { font-size: 8.2pt; }
+  .sig-space { height: 34px; border-bottom: 1px solid #94a3b8; margin-bottom: 4px; }
+  .sig-name { font-weight: 700; color: #0f172a; }
+  .sig-role { font-size: 7.5pt; color: #64748b; }
+  .footer {
+    margin-top: 8px;
+    font-size: 7.2pt;
+    color: #64748b;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 4px;
+    line-height: 1.34;
+  }
+  .benchmark-cite {
+    color: #475569;
+    font-size: 7.1pt;
+    margin-top: 2px;
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div>
+    <div class="inv-title-row">
+      <h1 class="inv-title">INVOICE</h1>
+      {% if invoice_tag %}<span class="inv-tag">{{ invoice_tag }}</span>{% endif %}
+    </div>
+    <div class="inv-sub">{{ invoice_subtitle }}</div>
+  </div>
+  <div class="inv-meta">
+    <div class="meta-no">No. {{ k.invoice_no }}</div>
+    <div><span class="meta-lbl">Tanggal</span><b>{{ invoice_date_id }}</b></div>
+    <div>
+      <span class="meta-lbl">Status</span>
+      <span class="{% if is_paid %}status-paid{% else %}status-unpaid{% endif %}">{{ k.payment_status }}</span>
+    </div>
+  </div>
+</div>
+
+<div class="parties">
+  <div class="party-box">
+    <div class="label">Ditagihkan Kepada</div>
+    <div class="name">{{ k.owner_name or k.ka_sppg or 'Mitra Yayasan / Pemilik Dapur' }}</div>
+    <div>{{ k.owner_role }}</div>
+    <div>{{ k.kitchen_name }} (ID SPPG: {{ k.sppg_id }})</div>
+    {% if k.ka_sppg %}
+    <div>u.p. Ka. SPPG: {{ k.ka_sppg }}</div>
+    {% endif %}
+    <div>Integrasi Sistem CCTV &ndash; SIPGN BGN</div>
+  </div>
+  <div class="party-box">
+    <div class="label">Dari / Penerima Pembayaran</div>
+    <div class="name">{{ k.vendor_name or vendor.name }}</div>
+    <div>{{ vendor.service_title }}</div>
+    <div>{{ vendor.service_subtitle }}</div>
+    <div>{{ invoice_ref_note }}</div>
+  </div>
+</div>
+
+<table class="items">
+  <thead>
+    <tr>
+      <th class="center" style="width:6%;">No</th>
+      <th style="width:52%;">Deskripsi Pekerjaan</th>
+      <th class="center" style="width:14%;">Qty</th>
+      <th class="num" style="width:14%;">Harga Satuan</th>
+      <th class="num" style="width:14%;">Subtotal</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="center">1</td>
+      <td>
+        <div class="pkg-title">{{ k.invoice_package_title or 'Jasa Konsultasi, Asistensi, dan Integrasi Sistem CCTV' }}</div>
+        <ul class="pkg-list">
+          {% for b in k.invoice_bullets %}
+          <li>{{ b }}</li>
+          {% endfor %}
+        </ul>
+      </td>
+      <td class="center">1 Paket<br><span style="color:#64748b; font-size:7.6pt;">({{ k.camera_count }} kamera)</span></td>
+      <td class="num">{{ subtotal_fmt }}</td>
+      <td class="num"><b>{{ subtotal_fmt }}</b></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="totals-wrap">
+  <table class="totals-table">
+    <tr class="sub-row">
+      <td>Subtotal</td>
+      <td class="num">{{ subtotal_fmt }}</td>
+    </tr>
+    <tr class="sub-row{% if discount_has_value %} disc-row{% endif %}">
+      <td>{{ discount_label }}</td>
+      <td class="num">{{ discount_fmt }}</td>
+    </tr>
+    <tr class="grand">
+      <td>TOTAL TAGIHAN</td>
+      <td class="num">{{ total_fmt }}</td>
+    </tr>
+  </table>
+</div>
+
+<div class="terbilang-box">
+  <b>Terbilang:</b> {{ terbilang }}
+</div>
+
+<div class="bank-box">
+  <div class="bank-title">Informasi Pembayaran Transfer Bank</div>
+  <div class="bank-grid">
+    <div class="b-lbl">Nama Bank</div>
+    <div class="b-val">{{ vendor.bank_name }}</div>
+    <div class="b-lbl">Nomor Rekening</div>
+    <div class="b-val">{{ vendor.bank_account }}</div>
+    <div class="b-lbl">Atas Nama</div>
+    <div class="b-val">{{ vendor.bank_holder }}</div>
+  </div>
+</div>
+
+{% if invoice_nego_note %}
+<div class="nego-note">
+  <b>Catatan Kemitraan:</b> {{ invoice_nego_note }}
+</div>
+{% endif %}
+
+<div class="pay-note">
+  <b>Catatan:</b> {{ vendor.payment_note }}
+</div>
+
+<div class="sig-grid">
+  <div class="sig-col">
+    <div>Hormat kami,</div>
+    <div class="sig-space"></div>
+    <div class="sig-name">{{ k.vendor_name or vendor.name }}</div>
+    <div class="sig-role">Vendor / Teknisi</div>
+  </div>
+  <div class="sig-col">
+    <div>Diterima oleh,</div>
+    <div class="sig-space"></div>
+    <div class="sig-name">{{ k.owner_name or k.ka_sppg or 'Mitra Yayasan / Pemilik Dapur' }}</div>
+    <div class="sig-role">{{ k.owner_role }}</div>
+  </div>
+</div>
+
+<div class="footer">
+  <div>Invoice diterbitkan pada {{ invoice_date_id }} &bull; {{ k.kitchen_name }} ({{ k.sppg_id }}) &bull; Integrasi CCTV SIPGN BGN</div>
+  {% if benchmark_note %}
+  <div class="benchmark-cite">{{ benchmark_note }}</div>
+  {% endif %}
+</div>
+
+</body>
+</html>

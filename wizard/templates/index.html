@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BGN NVR Suite — 1-Click Installer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    /* Offline-safe dark theme fallback when kitchen LAN has no internet CDN yet */
+    body { background: #020617; color: #f1f5f9; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; margin: 0; }
+    section { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+    input, select { background: #020617; color: #f1f5f9; border: 1px solid #334155; border-radius: 6px; padding: 8px 10px; }
+    button, a { cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 6px 8px; border-bottom: 1px solid #1e293b; text-align: left; }
+    pre { white-space: pre-wrap; word-break: break-word; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-4 md:p-8 font-sans" x-data="wizardApp()">
+  <div class="max-w-5xl mx-auto space-y-6">
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold text-emerald-400">BGN NVR Suite — 1-Click Installer</h1>
+        <p class="text-sm text-slate-400">Auto-Setup Gateway VPN BGN, Agen BGN, Smart Storage &amp; Web NVR Lokal (Ubuntu &amp; Windows)</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/api/backup/export" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-semibold text-slate-100 text-center">
+          📦 Backup Konfigurasi (.zip)
+        </a>
+        <a :href="'http://' + window.location.hostname + ':8080'" target="_blank" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white text-center">
+          Buka Web NVR (:8080)
+        </a>
+      </div>
+    </header>
+
+    <!-- Diagnostik Sistem -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg font-semibold">1. Diagnostik Sistem & Kapasitas Disk</h2>
+        <button @click="refreshDiag()" class="text-xs px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700">Refresh</button>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm mb-4">
+        <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+          <div class="text-slate-400 text-xs">OS / Arch</div>
+          <div class="font-medium">{{ diag.os }} ({{ diag.arch }})</div>
+        </div>
+        <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+          <div class="text-slate-400 text-xs">RAM Tersedia</div>
+          <div class="font-medium">{{ diag.ram_free_gb }} / {{ diag.ram_total_gb }} GB</div>
+        </div>
+        <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+          <div class="text-slate-400 text-xs">Tailscale VPN</div>
+          <div class="font-medium">{{ "Terpasang" if diag.tailscale_installed else "Belum Terpasang" }}</div>
+        </div>
+        <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+          <div class="text-slate-400 text-xs">FFmpeg</div>
+          <div class="font-medium">{{ "Terpasang" if diag.ffmpeg_installed else "Belum Terpasang" }}</div>
+        </div>
+      </div>
+      <div class="space-y-2 text-xs">
+        {% for d in diag.disks %}
+        <div class="flex items-center justify-between bg-slate-950 px-3 py-2 rounded border border-slate-800">
+          <span><strong>{{ d.mountpoint }}</strong> ({{ d.device }}, {{ d.fstype }})</span>
+          <span>Bebas: <strong>{{ d.free_gb }} GB</strong> / {{ d.total_gb }} GB ({{ d.percent }}%)</span>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Smart Multi-Tier Storage Pool Manager -->
+      <div id="storage" class="mt-5 pt-4 border-t border-slate-800 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-amber-300">Smart Storage Pool Manager (Deteksi Partisi Kosong / Belum Ter-Mount / Unallocated)</h3>
+            <p class="text-xs text-slate-400">
+              Retensi aktif: <strong class="text-slate-200">~{{ storage.current_est_days }} hari</strong> ({{ storage.current_effective_gb }} GB efektif)
+              {% if storage.unused_internal_gb > 0 %}
+              · <span class="text-amber-300 font-semibold">Terdeteksi +{{ storage.unused_internal_gb }} GB partisi kosong/belum terpakai → potensi ~{{ storage.projected_est_days_active }} hari HD / ~{{ storage.projected_est_days_substream }} hari Sub-Stream!</span>
+              {% endif %}
+            </p>
+          </div>
+          <button @click="refreshStorage()" class="text-xs px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700">Scan Ulang Disk</button>
+        </div>
+
+        {% if storage.candidates %}
+        <div class="space-y-2 text-xs">
+          {% for c in storage.candidates %}
+          <div class="bg-slate-950 p-3 rounded-lg border {{ 'border-amber-700/60' if not c.removable else 'border-slate-800' }} flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono font-bold text-slate-100">{{ c.device }}</span>
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-900/50 text-amber-300 border border-amber-700/50">{{ c.category }}</span>
+                <span class="text-slate-400">{{ c.fstype|upper }} · <strong>{{ c.free_gb }} GiB</strong> bebas</span>
+                {% if c.removable %}<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">USB/Removable</span>{% endif %}
+              </div>
+              <div class="text-slate-300 mt-1">{{ c.reason }}</div>
+              {% if c.warning %}<div class="text-amber-400/90 mt-0.5">⚠ {{ c.warning }}</div>{% endif %}
+            </div>
+            <div class="flex flex-wrap gap-2 shrink-0">
+              <button @click="previewStoragePlan('{{ c.action }}', '{{ c.mountpoint or c.device }}', '{{ c.fstype }}')" class="px-3 py-1.5 rounded bg-sky-700 hover:bg-sky-600 text-white font-semibold">Preview Plan (Dry-Run)</button>
+              {% if c.action == 'enroll_dir' %}
+              <button @click="enrollStorage('{{ c.mountpoint }}')" class="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white font-semibold">Daftar Overflow</button>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-xs text-slate-400 bg-slate-950 p-3 rounded border border-slate-800">
+          Tidak ada partisi kosong/belum terpakai tambahan yang terdeteksi di luar Tier aktif &amp; partisi sistem yang dilindungi ({{ storage.protected|length }} partisi OS/EFI dikunci aman).
+        </div>
+        {% endif %}
+        <pre x-show="storageOutput" x-text="storageOutput" class="text-xs bg-slate-950 p-3 rounded border border-slate-800 overflow-x-auto"></pre>
+      </div>
+    </section>
+
+    <!-- Identitas Dapur & BGN -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+      <h2 class="text-lg font-semibold">2. Identitas Dapur & Penyimpanan</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+        <div>
+          <label class="block text-slate-400 mb-1">ID SPPG</label>
+          <input x-model="sppg_id" placeholder="DEMO0002" class="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Nama Dapur</label>
+          <input x-model="kitchen_name" placeholder="SPPG Demo Site B" class="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Email Kepala SPPG</label>
+          <input x-model="email" type="email" placeholder="operator@example.com" class="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Nama Kepala SPPG (Ka. SPPG)</label>
+          <input x-model="ka_sppg" placeholder="Demo Manager" class="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Pemilik Dapur / Mitra Yayasan</label>
+          <input x-model="owner_name" placeholder="Demo Owner" class="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Nilai Paket Invoice (Rp)</label>
+          <input x-model.number="invoice_total_idr" type="number" step="50000" placeholder="2000000" class="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-slate-400 mb-1">Folder Rekaman CCTV</label>
+          <input x-model="record_dir" class="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700" />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <button @click="saveIdentity()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold">
+          💾 Simpan Identitas Dapur
+        </button>
+        <span x-show="identityMsg" x-text="identityMsg" class="text-xs text-emerald-300"></span>
+      </div>
+    </section>
+
+    <!-- Auto-Discover Kamera -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-semibold">3. Auto-Discover Kamera Multi-Merk (ONVIF & RTSP)</h2>
+        <div class="flex flex-wrap gap-2">
+          <button @click="runOneClickSetup()" :disabled="oneClickBusy || scanning" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-bold shadow disabled:opacity-50" title="Jalankan seluruh langkah secara otomatis: Simpan Identitas -> Scan Kamera -> Generate NVR -> Aktifkan Service -> Install VPN/Agen BGN">
+            <span x-text="oneClickBusy ? 'Memproses Auto-Setup...' : '⚡ Auto-Setup Penuh (1-Klik)'"></span>
+          </button>
+          <button @click="discoverCameras()" :disabled="scanning || oneClickBusy" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm font-semibold disabled:opacity-50">
+            <span x-text="scanning ? 'Memindai...' : 'Scan Kamera'"></span>
+          </button>
+          <button x-show="cameras.length > 0" @click="runAiReadinessAudit()" :disabled="aiAuditing" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 disabled:opacity-50" title="Opsional: audit kesiapan HD, FPS, ketajaman lensa & kecerahan untuk AI BGN (tanpa GPU)">
+            <span x-text="aiAuditing ? 'Mengecek AI...' : '🤖 Cek Kesiapan AI BGN (Opsional)'"></span>
+          </button>
+        </div>
+      </div>
+      <div class="text-xs text-emerald-200/90 bg-emerald-950/40 border border-emerald-800/50 rounded-lg px-3 py-2">
+        <b>Alur Praktis 1-Klik:</b> Isi Identitas Dapur di Bagian 2 (+ paste perintah Agen SIPGN bila sudah ada), lalu klik <b>⚡ Auto-Setup Penuh (1-Klik)</b> — Wizard otomatis menyimpan identitas, memindai kamera, membuat konfigurasi NVR, menyalakan MediaMTX &amp; Web NVR, hingga memasang VPN/Agen BGN tanpa perlu klik tombol satu per satu.
+      </div>
+      <pre x-show="oneClickLog" x-text="oneClickLog" class="text-xs bg-slate-950 p-3 rounded border border-emerald-800/70 text-emerald-200 overflow-x-auto whitespace-pre-wrap"></pre>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+        <input x-model="subnet" placeholder="Subnet (192.168.1)" class="px-3 py-2 rounded bg-slate-950 border border-slate-700" />
+        <input x-model="cam_user" placeholder="User Kamera (admin)" class="px-3 py-2 rounded bg-slate-950 border border-slate-700" />
+        <input x-model="cam_pass" type="password" placeholder="Password Kamera" class="px-3 py-2 rounded bg-slate-950 border border-slate-700" />
+      </div>
+      <div class="text-xs text-slate-300 space-y-2" x-show="cameras.length > 0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span>Ditemukan <strong x-text="cameras.length"></strong> kamera (Main-Stream untuk rekaman + Sub-Stream untuk Grid/WAN). Edit label lokasi &amp; prioritas 24/7 sebelum menyimpan:</span>
+          <button @click="addManualCamera()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">+ Tambah Manual</button>
+        </div>
+        <div class="overflow-x-auto bg-slate-950 rounded-lg border border-slate-800 p-2">
+          <table class="w-full text-xs text-left">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-800">
+                <th class="py-1.5 pr-2">Path</th>
+                <th class="py-1.5 pr-2">Label Lokasi (Manusiawi)</th>
+                <th class="py-1.5 pr-2">Zona BGN (Opsional)</th>
+                <th class="py-1.5 pr-2">IP &amp; MAC</th>
+                <th class="py-1.5 pr-2">Merk / Stream</th>
+                <th class="py-1.5 pr-2">★ 24/7</th>
+                <th class="py-1.5">Hapus</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="(cam, idx) in cameras" :key="idx">
+                <tr class="border-b border-slate-800/70">
+                  <td class="py-1.5 pr-2 font-mono"><input x-model="cam.name" class="w-24 px-2 py-1 text-xs" /></td>
+                  <td class="py-1.5 pr-2"><input x-model="cam.display_name" placeholder="mis. Dapur 1 - Area Masak" class="w-40 px-2 py-1 text-xs" /></td>
+                  <td class="py-1.5 pr-2">
+                    <select x-model="cam.ai_zone" class="w-40 px-2 py-1 text-xs bg-slate-900 border border-slate-700 rounded">
+                      <option value="">— Opsional —</option>
+                      {% for z in bgn_zones %}
+                      <option value="{{ z.code }}">{{ z.label }}</option>
+                      {% endfor %}
+                    </select>
+                  </td>
+                  <td class="py-1.5 pr-2 font-mono">
+                    <div x-text="cam.ip"></div>
+                    <div class="text-[11px] text-slate-400" x-text="cam.mac || '-'"></div>
+                  </td>
+                  <td class="py-1.5 pr-2">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200" x-text="cam.brand || 'RTSP'"></span>
+                    <span class="ml-1 px-1.5 py-0.5 rounded" :class="cam.sub_url ? 'bg-emerald-900/50 text-emerald-300' : 'bg-amber-900/40 text-amber-300'" x-text="cam.sub_url ? 'Dual-Stream' : 'Auto-Sub'"></span>
+                  </td>
+                  <td class="py-1.5 pr-2 text-center">
+                    <input type="checkbox" x-model="cam.priority" class="w-4 h-4 accent-emerald-500" />
+                  </td>
+                  <td class="py-1.5">
+                    <button @click="cameras.splice(idx, 1)" class="px-2 py-0.5 rounded bg-rose-900/60 hover:bg-rose-800 text-rose-200">✕</button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <!-- Hasil Audit Kesiapan AI BGN (Hanya muncul bila tombol opsional diklik) -->
+      <div x-show="aiAuditResult" class="bg-slate-950 border border-sky-900/70 rounded-lg p-3.5 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-semibold text-sky-300">
+            🤖 Hasil Audit Kesiapan AI BGN — Skor Rata-rata: <span class="text-white font-mono" x-text="(aiAuditResult?.overall_score ?? 0) + '/100'"></span>
+          </div>
+          <div class="flex gap-2 font-mono text-[11px]">
+            <span class="px-2 py-0.5 rounded bg-emerald-900/60 text-emerald-300">READY: <b x-text="aiAuditResult?.ready_count ?? 0"></b></span>
+            <span class="px-2 py-0.5 rounded bg-amber-900/60 text-amber-300">WARN: <b x-text="aiAuditResult?.warn_count ?? 0"></b></span>
+            <span class="px-2 py-0.5 rounded bg-rose-900/60 text-rose-300">FAIL: <b x-text="aiAuditResult?.fail_count ?? 0"></b></span>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-[11px] text-left">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-800">
+                <th class="py-1 pr-2">Kamera</th>
+                <th class="py-1 pr-2">Status</th>
+                <th class="py-1 pr-2">Resolusi / FPS</th>
+                <th class="py-1 pr-2">Keyframe</th>
+                <th class="py-1 pr-2">Luma / Tajam</th>
+                <th class="py-1">Catatan &amp; Rekomendasi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="r in (aiAuditResult?.results || [])" :key="r.name">
+                <tr class="border-b border-slate-800/70">
+                  <td class="py-1.5 pr-2 font-mono"><b x-text="r.display_name || r.name"></b></td>
+                  <td class="py-1.5 pr-2">
+                    <span class="px-1.5 py-0.5 rounded font-bold"
+                      :class="r.status === 'READY' ? 'bg-emerald-900/60 text-emerald-300' : (r.status === 'WARN' ? 'bg-amber-900/60 text-amber-300' : 'bg-rose-900/60 text-rose-300')"
+                      x-text="r.status + ' (' + r.score + ')'"></span>
+                  </td>
+                  <td class="py-1.5 pr-2 font-mono" x-text="(r.width || 0) + '×' + (r.height || 0) + ' · ' + (r.fps || 0) + 'fps'"></td>
+                  <td class="py-1.5 pr-2 font-mono" x-text="(r.keyframe_latency_ms || 0) + ' ms'"></td>
+                  <td class="py-1.5 pr-2 font-mono" x-text="(r.mean_luma || 0) + ' / ' + (r.sharpness_score || 0)"></td>
+                  <td class="py-1.5 text-slate-300" x-text="[...(r.issues || []), ...(r.warnings || [])].join(' · ') || 'Memenuhi standar AI BGN (HD & tajam).'"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <button @click="applyConfig()" class="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold">
+        Simpan & Generate Konfigurasi NVR
+      </button>
+      <div class="pt-3 border-t border-slate-800 space-y-3">
+        <div class="text-sm font-semibold text-slate-300">Instalasi Layanan (1-Klik)</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+          <input x-model="agent_token" placeholder="Paste perintah instalasi agen / URL / token dari portal SIPGN BGN" class="px-3 py-2 rounded bg-slate-950 border border-slate-700" />
+          <div class="flex flex-wrap gap-2">
+            <button @click="installBgn()" class="px-4 py-2 rounded bg-violet-600 hover:bg-violet-500 font-semibold">Install VPN &amp; Agen BGN</button>
+            <button @click="installServices()" class="px-4 py-2 rounded bg-emerald-700 hover:bg-emerald-600 font-semibold">Aktifkan Service NVR</button>
+          </div>
+        </div>
+        <div class="text-[11px] text-slate-400">
+          💡 <b>Tips Anti-Mati-Lampu SIPGN:</b> Saat menambahkan NVR di portal SIPGN BGN (jika agen &amp; NVR di mesin/VM yang sama), gunakan IP <code class="text-emerald-300">127.0.0.1</code> port <code class="text-emerald-300">8554</code> agar upload SIPGN tetap online walau IP DHCP berubah.
+        </div>
+      </div>
+      <!-- Lapis 2 Opsional: Router Auto-Detect & DHCP Reservation (Terlipat Default; Lapis 3 Self-Healing NVR Sudah Aktif Otomatis) -->
+      <details id="router-dhcp-panel" class="bg-slate-950 border border-slate-800 rounded-lg p-3.5 text-xs space-y-3">
+        <summary class="cursor-pointer font-semibold text-slate-200 flex flex-wrap items-center justify-between gap-2 select-none">
+          <span>🛡️ Anti-Mati-Lampu: DHCP Reservation Router (Opsional — Self-Healing MAC→IP NVR Sudah Aktif)</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-900/60 text-emerald-300 text-[11px]">Lapis 3 NVR: ON</span>
+        </summary>
+        <p class="text-slate-400 mt-2 leading-relaxed">
+          <b>Lapis 3 (Self-Healing MAC→IP)</b> di Web NVR sudah aktif otomatis untuk memulihkan IP kamera yang berubah pasca-mati-lampu pada semua jenis router. Panel ini bersifat <b>opsional</b> bila Anda ingin juga mengunci IP di router dapur (otomatis 1-klik untuk <b>MikroTik RouterOS v7+</b>, atau tabel salin-cepat untuk TP-Link / Huawei / ZTE ONT).
+        </p>
+        <div class="flex flex-wrap gap-2 items-center">
+          <button type="button" @click="detectRouter()" :disabled="routerBusy" class="px-3 py-1.5 rounded bg-sky-700 hover:bg-sky-600 text-white font-semibold disabled:opacity-50" x-text="routerBusy ? 'Mendeteksi Router...' : '🔍 Deteksi Router & Buat Tabel DHCP'"></button>
+          <button type="button" x-show="routerCsv" @click="copyRouterCsv()" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">📋 Salin CSV Reservation</button>
+        </div>
+        <div x-show="routerInfo" class="p-3 rounded border border-slate-800 bg-slate-900/70 space-y-2">
+          <div class="flex flex-wrap justify-between gap-2">
+            <div>Gateway: <b class="font-mono text-white" x-text="routerInfo?.gateway_ip || '-'"></b> (<span class="font-mono text-slate-400" x-text="routerInfo?.gateway_mac || '-'"></span>)</div>
+            <div>Vendor: <b class="text-sky-300" x-text="routerInfo?.vendor || '-'"></b></div>
+          </div>
+          <div class="text-slate-300" x-text="routerInfo?.note || ''"></div>
+          <!-- MikroTik 1-Click Auto DHCP Reservation (Hanya tampil jika MikroTik terdeteksi) -->
+          <div x-show="routerInfo?.supports_auto_api" class="pt-2 border-t border-slate-800 space-y-2">
+            <div class="font-semibold text-emerald-300">⚡ Auto DHCP Reservation MikroTik (REST API — Password hanya di memori, tidak disimpan)</div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
+              <input x-model="mtRouterIp" placeholder="IP MikroTik (192.168.1.1)" class="px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 font-mono" />
+              <input x-model="mtUser" placeholder="Username (admin)" class="px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700" />
+              <input x-model="mtPass" type="password" placeholder="Password MikroTik" class="px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700" />
+              <button type="button" @click="applyMikrotikDhcp()" :disabled="routerBusy" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold disabled:opacity-50">Kunci IP di MikroTik</button>
+            </div>
+          </div>
+          <div x-show="routerEntries.length > 0" class="overflow-x-auto pt-1">
+            <table class="w-full text-[11px] text-left">
+              <thead><tr class="text-slate-400 border-b border-slate-800"><th class="py-1 pr-2">Perangkat</th><th class="py-1 pr-2">MAC Address</th><th class="py-1 pr-2">IP Target</th><th class="py-1">Tipe</th></tr></thead>
+              <tbody>
+                <template x-for="e in routerEntries" :key="e.mac">
+                  <tr class="border-b border-slate-800/60 font-mono">
+                    <td class="py-1 pr-2 font-sans text-slate-200" x-text="e.label"></td>
+                    <td class="py-1 pr-2 text-emerald-300" x-text="e.mac"></td>
+                    <td class="py-1 pr-2 text-white" x-text="e.ip"></td>
+                    <td class="py-1 text-slate-400" x-text="e.kind"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <pre x-show="routerResultMsg" x-text="routerResultMsg" class="text-[11px] bg-slate-950 p-2 rounded border border-slate-800 overflow-x-auto text-slate-200"></pre>
+        </div>
+      </details>
+      <pre x-show="statusMsg" x-text="statusMsg" class="text-xs bg-slate-950 p-3 rounded border border-slate-800 overflow-x-auto"></pre>
+    </section>
+
+    <!-- Troubleshooting & Kiosk 24/7 -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
+      <div>
+        <h2 class="text-lg font-semibold">4. Kiosk 24/7 (Anti-Lock/Logout) &amp; Troubleshooting 1-Klik</h2>
+        <p class="text-xs text-slate-400">Aktifkan mode Kiosk 24/7 agar layar PC dapur tidak auto-lock/logout, log journald dibatasi 200 MB, dan browser dasbor NVR langsung terbuka layar penuh saat PC dinyalakan.</p>
+      </div>
+      <div class="flex flex-wrap gap-3 text-sm">
+        <button @click="runFix('kiosk_247')" class="px-3 py-2 rounded bg-emerald-600 hover:bg-emerald-500 font-semibold">🖥️ Aktifkan Kiosk 24/7 (Anti-Lock &amp; Autostart)</button>
+        <button @click="runFix('fix_cdrom')" class="px-3 py-2 rounded bg-amber-600 hover:bg-amber-500">Fix Repo CDROM (Ubuntu)</button>
+        <button @click="runFix('anti_sleep')" class="px-3 py-2 rounded bg-indigo-600 hover:bg-indigo-500">Aktifkan Anti-Sleep 24/7</button>
+        <button @click="runFix('ping_bgn')" class="px-3 py-2 rounded bg-teal-600 hover:bg-teal-500">Test Ping Server BGN</button>
+        <a href="/api/backup/export" class="px-3 py-2 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 font-semibold">📦 Download Backup (.zip)</a>
+      </div>
+      <pre x-show="fixOutput" x-text="fixOutput" class="text-xs bg-slate-950 p-3 rounded border border-slate-800 overflow-x-auto"></pre>
+    </section>
+
+    <!-- Penerbitan PDF & Inventaris Tracking Multi-Dapur -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold">5. Dokumen Serah Terima, Invoice PDF &amp; Inventaris Dapur</h2>
+          <p class="text-xs text-slate-400">Setiap dapur otomatis disimpan ke folder arsip terpisah beserta indeks CSV/Markdown untuk tracking manual.</p>
+        </div>
+        <button @click="generateDocs(sppg_id)" :disabled="genBusy" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold disabled:opacity-50">
+          <span x-text="genBusy ? 'Merender PDF...' : 'Generate PDF Dapur Aktif'"></span>
+        </button>
+      </div>
+      <!-- Opsi Kustomisasi Laporan, Standar Harga Profesional Indonesia, Diskon & Termin Invoice -->
+      <div class="space-y-3 text-xs bg-slate-950 p-4 rounded-lg border border-slate-800">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Status Progres Laporan</label>
+            <select x-model="doc_status_mode" class="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700">
+              <option value="">Otomatis (Sesuai Database)</option>
+              <option value="complete">100% Selesai (Terintegrasi Penuh)</option>
+              <option value="partial">Tahap 1 / Parsial (Menunggu Unit/Jaringan)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Skema Penagihan Invoice</label>
+            <select x-model="doc_invoice_scheme" @change="recalcPricing()" class="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700">
+              <option value="">Otomatis (Sesuai Database)</option>
+              <option value="full">Tagihan Penuh 100%</option>
+              <option value="termin1">Termin 1 — 75% (Bertahap)</option>
+              <option value="custom">Nominal Manual / Kalkulator</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Catatan Temuan Lapangan (Opsional)</label>
+            <input x-model="doc_field_notes" placeholder="mis. 8 unit V360 FH8616 tanpa RTSP, menunggu penggantian" class="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700" />
+          </div>
+        </div>
+
+        <!-- Kalkulator Harga Standar Profesional Indonesia + Diskon + Manual -->
+        <div class="pt-3 border-t border-slate-800 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-slate-100 font-semibold">
+              <input type="checkbox" x-model="use_pro_pricing" @change="recalcPricing()" class="w-4 h-4 accent-emerald-500" />
+              <span>📊 Gunakan Standar Profesional Indonesia (INKINDO 2026 &amp; Pasar Integrator CCTV/NVR)</span>
+            </label>
+            <button type="button" @click="show_citations = !show_citations" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 font-medium">
+              <span x-text="show_citations ? 'Sembunyikan Sumber Referensi ▲' : '📚 Lihat 3 Sumber Referensi Resmi (2025–2026) ▼'"></span>
+            </button>
+          </div>
+
+          <div x-show="show_citations" class="bg-slate-900/90 border border-slate-700 rounded-lg p-3 space-y-2 text-[11px] text-slate-300">
+            <div class="font-semibold text-sky-300">Referensi Benchmark Tarif Profesional Indonesia (Dimuat Dinamis dari policy_state.json):</div>
+            {% for cite in pricing_cfg.get('citations', []) %}
+            <div class="border-l-2 border-emerald-500 pl-2.5">
+              <div class="font-semibold text-slate-100">{{ cite.title }}</div>
+              <div>{{ cite.summary }}</div>
+              <div class="text-slate-400">Sumber: {{ cite.sources | join(', ') }}</div>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div x-show="use_pro_pricing">
+              <label class="block text-slate-400 mb-1">Wilayah Indeks INKINDO 2026</label>
+              <select x-model="pricing_region" @change="recalcPricing()" class="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700">
+                {% for reg in pricing_cfg.get('regions', []) %}
+                <option value="{{ reg.code }}">{{ reg.label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div x-show="use_pro_pricing">
+              <label class="block text-slate-400 mb-1">Jumlah Kamera Acuan</label>
+              <input x-model.number="pricing_cams" @input="recalcPricing()" type="number" min="0" max="128" class="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700" />
+            </div>
+            <div x-show="!use_pro_pricing" class="md:col-span-2">
+              <label class="block text-slate-400 mb-1">Harga Manual Subtotal (Rp) — Kosongkan/ubah sesuai kesepakatan</label>
+              <input x-model.number="invoice_total_idr" @input="recalcPricing()" type="number" step="50000" min="0" placeholder="2000000" class="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Opsi Diskon</label>
+              <div class="flex gap-1.5">
+                <select x-model="discount_type" @change="recalcPricing()" class="w-20 px-2 py-1.5 rounded bg-slate-900 border border-slate-700">
+                  <option value="idr">Rp</option>
+                  <option value="percent">%</option>
+                </select>
+                <input x-model.number="discount_value" @input="recalcPricing()" type="number" min="0" :step="discount_type === 'percent' ? 5 : 50000" placeholder="0" class="flex-1 min-w-0 px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Label Diskon di Invoice (Opsional)</label>
+              <input x-model="discount_label" @input="recalcPricing()" placeholder="mis. Diskon Kemitraan SPPG" class="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2">
+            <label x-show="use_pro_pricing" class="inline-flex items-center gap-2 cursor-pointer text-slate-300">
+              <input type="checkbox" x-model="show_benchmark_note" @change="recalcPricing()" class="w-3.5 h-3.5 accent-sky-500" />
+              <span>Cantumkan 1 baris acuan standar INKINDO 2026 di footer Invoice PDF</span>
+            </label>
+            <span x-show="!use_pro_pricing" class="text-slate-400">Mode Harga Manual aktif (tetap mendukung Diskon &amp; Termin 1).</span>
+            <div class="flex flex-wrap items-center gap-3 font-mono text-xs">
+              <span class="text-slate-400">Subtotal: <b class="text-slate-100" x-text="fmtIdr(pricingPreview.subtotal_idr)"></b></span>
+              <span class="text-emerald-400" x-show="pricingPreview.discount_idr > 0">Diskon: <b x-text="'-' + fmtIdr(pricingPreview.discount_idr)"></b></span>
+              <span class="px-2 py-0.5 rounded bg-emerald-900/60 border border-emerald-700 text-emerald-200 font-bold">
+                Tagihan: <span x-text="fmtIdr(pricingPreview.payable_total_idr)"></span>
+              </span>
+              <span class="text-amber-300" x-show="pricingPreview.termin1_applied">
+                (Termin 1 · 75% · Sisa <span x-text="fmtIdr(pricingPreview.termin2_idr)"></span>)
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-700 text-slate-400">
+              <th class="py-2 pr-3">No / SPPG</th>
+              <th class="py-2 pr-3">Nama Dapur &amp; Pemilik</th>
+              <th class="py-2 pr-3">Kamera</th>
+              <th class="py-2 pr-3">Invoice &amp; Tagihan</th>
+              <th class="py-2 pr-3">Status Bayar</th>
+              <th class="py-2">Aksi PDF</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for kt in kitchens %}
+            <tr class="border-b border-slate-800/80">
+              <td class="py-2 pr-3 font-mono">#{{ "%03d"|format(kt.seq_no) }}<br><span class="text-emerald-400">{{ kt.sppg_id }}</span></td>
+              <td class="py-2 pr-3"><b>{{ kt.kitchen_name }}</b><br><span class="text-slate-400">Pemilik: {{ kt.owner_name }} · Ka. SPPG: {{ kt.ka_sppg }}</span></td>
+              <td class="py-2 pr-3">{{ kt.camera_count }} unit</td>
+              <td class="py-2 pr-3 font-mono">{{ kt.invoice_no }}<br>Rp {{ "{:,}".format(kt.invoice_total_idr).replace(",", ".") }}</td>
+              <td class="py-2 pr-3">
+                <button @click="togglePayment('{{ kt.sppg_id }}', '{{ 'Lunas' if kt.payment_status != 'Lunas' else 'Menunggu Pembayaran' }}')" class="px-2 py-1 rounded text-[11px] font-semibold {{ 'bg-emerald-900/60 text-emerald-300 border border-emerald-700' if kt.payment_status == 'Lunas' else 'bg-amber-900/50 text-amber-300 border border-amber-700' }}">
+                  {{ kt.payment_status }}
+                </button>
+              </td>
+              <td class="py-2 flex flex-wrap gap-1.5">
+                <button @click="generateDocs('{{ kt.sppg_id }}')" class="px-2 py-1 rounded bg-sky-700 hover:bg-sky-600 text-white">Render PDF</button>
+                <a href="/api/docs/{{ kt.sppg_id }}/handover" target="_blank" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-100">PDF Laporan</a>
+                <a href="/api/docs/{{ kt.sppg_id }}/invoice" target="_blank" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-100">PDF Invoice</a>
+                <a href="/handover?sppg_id={{ kt.sppg_id }}" target="_blank" class="px-2 py-1 rounded bg-emerald-900/60 hover:bg-emerald-800 text-emerald-200" title="Buka versi HTML siap cetak Ctrl+P -> Save as PDF (berguna di VM tanpa Chrome)">🖨️ Cetak Laporan</a>
+                <a href="/invoice?sppg_id={{ kt.sppg_id }}" target="_blank" class="px-2 py-1 rounded bg-emerald-900/60 hover:bg-emerald-800 text-emerald-200" title="Buka versi HTML siap cetak Ctrl+P -> Save as PDF">🖨️ Cetak Invoice</a>
+                <label class="px-2 py-1 rounded bg-violet-800 hover:bg-violet-700 text-white cursor-pointer" title="Lampiran opsional foto serah terima + SHA-256 ke PDF">
+                  📷 Bukti Foto
+                  <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="uploadProof('{{ kt.sppg_id }}', $event)" />
+                </label>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <pre x-show="docOutput" x-text="docOutput" class="text-xs bg-slate-950 p-3 rounded border border-slate-800 overflow-x-auto"></pre>
+    </section>
+  </div>
+
+  <script>
+    function wizardApp() {
+      return {
+        sppg_id: {{ (active_cfg.get('sppg_id') or '') | tojson }},
+        kitchen_name: {{ (active_cfg.get('kitchen_name') or '') | tojson }},
+        email: {{ (active_cfg.get('email') or '') | tojson }},
+        ka_sppg: {{ (active_cfg.get('ka_sppg') or '') | tojson }},
+        owner_name: {{ (active_cfg.get('owner_name') or '') | tojson }},
+        invoice_total_idr: {{ default_price | tojson }},
+        record_dir: {{ (active_cfg.get('record_dir') or '/mnt/data/rekaman_cctv') | tojson }},
+        subnet: {{ (diag.detected_subnet or '192.168.1') | tojson }},
+        cam_user: 'admin',
+        cam_pass: '',
+        agent_token: '',
+        scanning: false,
+        oneClickBusy: false,
+        oneClickLog: '',
+        genBusy: false,
+        cameras: [],
+        identityMsg: '',
+        doc_status_mode: '',
+        doc_invoice_scheme: '',
+        doc_field_notes: '',
+        use_pro_pricing: false,
+        show_citations: false,
+        show_benchmark_note: true,
+        pricing_region: {{ (pricing_cfg.get('default_region') or 'KALTARA') | tojson }},
+        pricing_cams: {{ active_camera_count | tojson }},
+        discount_type: 'idr',
+        discount_value: 0,
+        discount_label: '',
+        pricingPreview: {
+          subtotal_idr: {{ default_price | tojson }},
+          discount_idr: 0,
+          payable_total_idr: {{ default_price | tojson }},
+          termin1_applied: false,
+          termin2_idr: 0,
+        },
+        statusMsg: '',
+        fixOutput: '',
+        docOutput: '',
+        storageOutput: '',
+        aiAuditing: false,
+        aiAuditResult: null,
+        routerBusy: false,
+        routerInfo: null,
+        routerEntries: [],
+        routerCsv: '',
+        routerResultMsg: '',
+        mtRouterIp: '',
+        mtUser: 'admin',
+        mtPass: '',
+        fmtIdr(v) {
+          const n = Math.round(Number(v || 0));
+          return 'Rp ' + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        },
+        async recalcPricing() {
+          const params = new URLSearchParams({
+            mode: this.use_pro_pricing ? 'indonesia_pro' : 'manual',
+            camera_count: String(this.pricing_cams || this.cameras.length || 0),
+            region_code: this.pricing_region || 'KALTARA',
+            manual_subtotal_idr: String(this.invoice_total_idr || 0),
+            discount_type: this.discount_type || 'idr',
+            discount_value: String(this.discount_value || 0),
+            discount_label: this.discount_label || '',
+            termin1: this.doc_invoice_scheme === 'termin1' ? 'true' : 'false',
+            show_benchmark_note: this.show_benchmark_note ? 'true' : 'false',
+          });
+          try {
+            const res = await fetch('/api/pricing/calculate?' + params.toString());
+            const d = await res.json();
+            if (d.ok) this.pricingPreview = d;
+          } catch (e) {}
+        },
+        refreshDiag() { window.location.reload(); },
+        async saveIdentity(reloadAfter = true) {
+          const fd = new FormData();
+          fd.append('sppg_id', this.sppg_id);
+          fd.append('kitchen_name', this.kitchen_name);
+          fd.append('email', this.email);
+          fd.append('ka_sppg', this.ka_sppg);
+          fd.append('owner_name', this.owner_name);
+          fd.append('invoice_total_idr', String(this.invoice_total_idr || 2000000));
+          fd.append('record_dir', this.record_dir);
+          const res = await fetch('/api/save-identity', { method: 'POST', body: fd });
+          const data = await res.json();
+          this.identityMsg = data.ok ? `Tersimpan: ${data.kitchen_name} (${data.sppg_id})` : (data.detail || 'Gagal menyimpan');
+          if (data.ok && reloadAfter) setTimeout(() => window.location.reload(), 600);
+          return data;
+        },
+        async refreshStorage() {
+          const res = await fetch('/api/storage/scan');
+          this.storageOutput = JSON.stringify(await res.json(), null, 2);
+        },
+        async previewStoragePlan(action, target, fstype) {
+          const res = await fetch('/api/storage/plan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action, target, fstype })
+          });
+          this.storageOutput = JSON.stringify(await res.json(), null, 2);
+        },
+        async enrollStorage(directory) {
+          const res = await fetch('/api/storage/enroll', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ directory })
+          });
+          this.storageOutput = JSON.stringify(await res.json(), null, 2);
+        },
+        async discoverCameras() {
+          this.scanning = true;
+          const fd = new FormData();
+          fd.append('subnet', this.subnet);
+          fd.append('cam_user', this.cam_user);
+          fd.append('cam_pass', this.cam_pass);
+          const res = await fetch('/api/discover', { method: 'POST', body: fd });
+          const data = await res.json();
+          this.cameras = (data.cameras || []).map((c, idx) => ({
+            ...c,
+            display_name: c.display_name || (`Dapur ${idx + 1}`),
+            ai_zone: c.ai_zone || '',
+            priority: typeof c.priority === 'boolean' ? c.priority : idx < 8,
+          }));
+          this.scanning = false;
+        },
+        async runAiReadinessAudit() {
+          if (!this.cameras.length) return;
+          this.aiAuditing = true;
+          try {
+            const res = await fetch('/api/ai/audit-cameras', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ cameras: this.cameras }),
+            });
+            this.aiAuditResult = await res.json();
+          } catch (e) {
+            this.aiAuditResult = { ok: false, overall_score: 0, ready_count: 0, warn_count: 0, fail_count: 0, results: [] };
+          }
+          this.aiAuditing = false;
+        },
+        addManualCamera() {
+          const n = this.cameras.length + 1;
+          const pad = String(n).padStart(2, '0');
+          this.cameras.push({
+            name: `cam_${pad}`,
+            display_name: `Dapur ${n}`,
+            ai_zone: '',
+            ip: `${this.subnet}.${130 + n}`,
+            mac: '-',
+            brand: 'Manual',
+            main_url: `rtsp://${this.subnet}.${130 + n}:554/live/ch00_0`,
+            sub_url: `rtsp://${this.subnet}.${130 + n}:554/live/ch00_1`,
+            priority: n <= 8,
+          });
+        },
+        async uploadProof(sppg, ev) {
+          const f = ev.target && ev.target.files && ev.target.files[0];
+          if (!f) return;
+          this.genBusy = true;
+          const fd = new FormData();
+          fd.append('file', f);
+          const res = await fetch('/api/kitchens/' + encodeURIComponent(sppg) + '/proof', { method: 'POST', body: fd });
+          this.docOutput = JSON.stringify(await res.json(), null, 2);
+          this.genBusy = false;
+          ev.target.value = '';
+        },
+        async applyConfig(reloadAfter = true) {
+          const fd = new FormData();
+          fd.append('sppg_id', this.sppg_id);
+          fd.append('kitchen_name', this.kitchen_name);
+          fd.append('email', this.email);
+          fd.append('ka_sppg', this.ka_sppg);
+          fd.append('owner_name', this.owner_name);
+          fd.append('invoice_total_idr', String(this.invoice_total_idr || 2000000));
+          fd.append('record_dir', this.record_dir);
+          fd.append('cameras_json', JSON.stringify(this.cameras));
+          const res = await fetch('/api/apply-config', { method: 'POST', body: fd });
+          const data = await res.json();
+          this.statusMsg = JSON.stringify(data, null, 2);
+          if (data.ok && reloadAfter) setTimeout(() => window.location.reload(), 900);
+          return data;
+        },
+        async runOneClickSetup() {
+          if (!this.sppg_id || !this.sppg_id.trim()) {
+            this.oneClickLog = '❌ Isi ID SPPG terlebih dahulu pada Bagian 2 sebelum menjalankan Auto-Setup Penuh.';
+            return;
+          }
+          this.oneClickBusy = true;
+          const logs = [];
+          const pushLog = (msg) => { logs.push(msg); this.oneClickLog = logs.join('\n'); };
+          try {
+            pushLog('[1/5] Menyimpan identitas dapur & database lokal...');
+            const idRes = await this.saveIdentity(false);
+            if (!idRes.ok) throw new Error(idRes.detail || 'Gagal menyimpan identitas dapur');
+            pushLog(`   ✓ Identitas tersimpan: ${idRes.kitchen_name} (${idRes.sppg_id})`);
+
+            if (!this.cameras || this.cameras.length === 0) {
+              pushLog(`[2/5] Memindai kamera ONVIF/RTSP pada subnet ${this.subnet}.0/24...`);
+              await this.discoverCameras();
+              pushLog(`   ✓ Ditemukan ${this.cameras.length} kamera siap integrasi.`);
+            } else {
+              pushLog(`[2/5] Menggunakan ${this.cameras.length} kamera yang sudah ada di tabel.`);
+            }
+
+            pushLog('[3/5] Membuat mediamtx.generated.yml & nvr_config.json...');
+            const cfgRes = await this.applyConfig(false);
+            if (!cfgRes.ok) throw new Error(cfgRes.detail || 'Gagal menyimpan konfigurasi NVR');
+            pushLog(`   ✓ Konfigurasi NVR & MediaMTX siap (${this.cameras.length} kamera).`);
+
+            pushLog('[4/5] Mengaktifkan layanan 24/7 MediaMTX & Web NVR Dashboard (:8080)...');
+            const svcRes = await fetch('/api/install-services', { method: 'POST' });
+            const svcData = await svcRes.json();
+            pushLog(svcData.ok ? '   ✓ Layanan MediaMTX & Web NVR AKTIF.' : ('   ⚠ ' + (svcData.output || svcData.detail || 'Cek status layanan')));
+
+            if ((this.email && this.email.trim()) || (this.agent_token && this.agent_token.trim())) {
+              pushLog('[5/5] Memasang / menyinkronkan VPN BGN & Agen SIPGN...');
+              const bfd = new FormData();
+              bfd.append('sppg_id', this.sppg_id);
+              bfd.append('email', this.email || '');
+              bfd.append('agent_token', this.agent_token || '');
+              const bgnRes = await fetch('/api/install-bgn', { method: 'POST', body: bfd });
+              const bgnData = await bgnRes.json();
+              pushLog(bgnData.ok ? '   ✓ VPN / Agen BGN terpasang & diverifikasi.' : ('   ⚠ ' + (bgnData.output || bgnData.detail || 'Periksa output BGN')));
+              this.statusMsg = bgnData.output || JSON.stringify(bgnData, null, 2);
+            } else {
+              pushLog('[5/5] VPN/Agen BGN dilewati (isi Email / Perintah Agen bila ingin pasang sekarang).');
+            }
+
+            pushLog('\n✅ AUTO-SETUP SELESAI! Buka Web NVR di port :8080 | Di portal SIPGN gunakan RTSP 127.0.0.1:8554/cam_01..dst.');
+          } catch (e) {
+            pushLog('❌ Gagal: ' + (e && e.message ? e.message : String(e)));
+          } finally {
+            this.oneClickBusy = false;
+          }
+        },
+        async generateDocs(sppg) {
+          this.genBusy = true;
+          const fd = new FormData();
+          if (sppg) fd.append('sppg_id', sppg);
+          if (this.doc_status_mode) fd.append('status_mode', this.doc_status_mode);
+          if (this.doc_invoice_scheme) fd.append('invoice_scheme', this.doc_invoice_scheme);
+          if (this.doc_field_notes.trim()) fd.append('field_notes', this.doc_field_notes.trim());
+          if (this.use_pro_pricing) {
+            fd.append('pricing_mode', 'indonesia_pro');
+            fd.append('pricing_camera_count', String(this.pricing_cams || 0));
+            fd.append('region_code', this.pricing_region || 'KALTARA');
+            fd.append('show_benchmark_note', this.show_benchmark_note ? 'true' : 'false');
+          } else if (this.doc_invoice_scheme === 'custom' || Number(this.discount_value || 0) > 0) {
+            fd.append('pricing_mode', 'manual');
+            fd.append('custom_invoice_idr', String(this.invoice_total_idr || 0));
+          }
+          if (Number(this.discount_value || 0) > 0) {
+            fd.append('discount_type', this.discount_type || 'idr');
+            fd.append('discount_value', String(this.discount_value || 0));
+            if (this.discount_label.trim()) fd.append('discount_label', this.discount_label.trim());
+          }
+          const res = await fetch('/api/generate-docs', { method: 'POST', body: fd });
+          this.docOutput = JSON.stringify(await res.json(), null, 2);
+          this.genBusy = false;
+        },
+        async togglePayment(sppg, nextStatus) {
+          const res = await fetch('/api/kitchens/' + encodeURIComponent(sppg) + '/payment', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ payment_status: nextStatus })
+          });
+          this.docOutput = JSON.stringify(await res.json(), null, 2);
+          window.location.reload();
+        },
+        async runFix(action) {
+          const res = await fetch('/api/troubleshoot/' + action, { method: 'POST' });
+          const data = await res.json();
+          this.fixOutput = data.output || JSON.stringify(data);
+        },
+        async installBgn() {
+          const fd = new FormData();
+          fd.append('sppg_id', this.sppg_id);
+          fd.append('email', this.email);
+          fd.append('agent_token', this.agent_token);
+          const res = await fetch('/api/install-bgn', { method: 'POST', body: fd });
+          const data = await res.json();
+          this.statusMsg = data.output || JSON.stringify(data);
+        },
+        async installServices() {
+          const res = await fetch('/api/install-services', { method: 'POST' });
+          const data = await res.json();
+          this.statusMsg = data.output || JSON.stringify(data);
+        },
+        async detectRouter() {
+          this.routerBusy = true;
+          this.routerResultMsg = '';
+          try {
+            const res = await fetch('/api/network/dhcp-reserve', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ mode: 'preview', sppg_id: this.sppg_id, cameras: this.cameras }),
+            });
+            const data = await res.json();
+            this.routerInfo = data.router || null;
+            this.routerEntries = data.entries || [];
+            this.routerCsv = data.csv || '';
+            if (this.routerInfo && this.routerInfo.gateway_ip && !this.mtRouterIp) {
+              this.mtRouterIp = this.routerInfo.gateway_ip;
+            }
+          } catch (e) {
+            this.routerResultMsg = 'Gagal mendeteksi router: ' + e;
+          }
+          this.routerBusy = false;
+        },
+        async copyRouterCsv() {
+          if (!this.routerCsv) return;
+          try {
+            await navigator.clipboard.writeText(this.routerCsv);
+            this.routerResultMsg = 'Tabel CSV DHCP Reservation berhasil disalin ke clipboard.';
+          } catch (e) {
+            this.routerResultMsg = this.routerCsv;
+          }
+        },
+        async applyMikrotikDhcp() {
+          this.routerBusy = true;
+          this.routerResultMsg = 'Menghubungi REST API MikroTik...';
+          try {
+            const res = await fetch('/api/network/dhcp-reserve', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                mode: 'mikrotik',
+                sppg_id: this.sppg_id,
+                cameras: this.cameras,
+                router_ip: this.mtRouterIp,
+                username: this.mtUser,
+                password: this.mtPass,
+              }),
+            });
+            const data = await res.json();
+            this.mtPass = '';
+            this.routerResultMsg = JSON.stringify(data, null, 2);
+          } catch (e) {
+            this.routerResultMsg = 'Gagal menghubungi MikroTik: ' + e;
+          }
+          this.routerBusy = false;
+        }
+      }
+    }
+  </script>
+</body>
+</html>

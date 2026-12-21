@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Laporan Konfigurasi &amp; Serah Terima NVR CCTV BGN — {{ k.kitchen_name }} (RAHASIA)</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 11.5mm 12.5mm 13.5mm 12.5mm;
+    @bottom-right {
+      content: "Halaman " counter(page) " dari " counter(pages);
+      font-family: 'Segoe UI', system-ui, Arial, sans-serif;
+      font-size: 7.2pt;
+      color: #64748b;
+    }
+    @bottom-left {
+      content: "RAHASIA — {{ k.kitchen_name }} ({{ k.sppg_id }})";
+      font-family: 'Segoe UI', system-ui, Arial, sans-serif;
+      font-size: 7.2pt;
+      color: #64748b;
+    }
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: #0f172a;
+    font-size: 8.5pt;
+    line-height: 1.39;
+    margin: 0;
+    background: #ffffff;
+  }
+  .confidential-bar {
+    background: #991b1b;
+    color: #ffffff;
+    text-align: center;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    font-size: 7.6pt;
+    padding: 4.5px 8px;
+    border-radius: 4px;
+    margin-bottom: 9px;
+    text-transform: uppercase;
+  }
+  .cover-header {
+    border: 1.8px solid #0f172a;
+    border-left: 7px solid #1d4ed8;
+    padding: 10px 14px;
+    border-radius: 6px;
+    background: #f8fafc;
+    margin-bottom: 9px;
+    break-inside: avoid;
+  }
+  .cover-header h1 {
+    margin: 0 0 2px 0;
+    font-size: 13.8pt;
+    color: #0f172a;
+    letter-spacing: -0.01em;
+  }
+  .cover-header .subtitle {
+    font-size: 9.2pt;
+    color: #334155;
+    font-weight: 600;
+    margin-bottom: 7px;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 14px;
+    font-size: 8pt;
+    border-top: 1px solid #cbd5e1;
+    padding-top: 6px;
+  }
+  .meta-grid div b { color: #0f172a; }
+  .status-box {
+    border: 1.5px solid #16a34a;
+    background: #f0fdf4;
+    padding: 8px 11px;
+    border-radius: 6px;
+    margin-bottom: 9px;
+    font-size: 8.2pt;
+    line-height: 1.38;
+    break-inside: avoid;
+  }
+  .status-box.warn {
+    border-color: #d97706;
+    background: #fffbeb;
+  }
+  .status-box b.title { color: #166534; }
+  .status-box.warn b.title { color: #92400e; }
+  .secret-box {
+    border: 1.5px solid #dc2626;
+    background: #fef2f2;
+    padding: 8px 10px;
+    border-radius: 6px;
+    margin: 4px 0 10px 0;
+    break-inside: avoid;
+  }
+  .secret-box h2 {
+    color: #991b1b;
+    border-bottom: 1.5px solid #dc2626;
+    margin: 0 0 5px 0;
+  }
+  .info-callout {
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid #1d4ed8;
+    background: #eff6ff;
+    padding: 8px 11px;
+    border-radius: 5px;
+    font-size: 8.1pt;
+    margin: 8px 0 8px 0;
+    break-inside: avoid;
+  }
+  h2 {
+    font-size: 10.4pt;
+    color: #1e3a8a;
+    border-bottom: 1.8px solid #1d4ed8;
+    padding-bottom: 2px;
+    margin: 10px 0 6px 0;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 9.2pt;
+    color: #0f172a;
+    margin: 8px 0 4px 0;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  p { margin: 3px 0 5px 0; orphans: 3; widows: 3; }
+  ul, ol { margin: 3px 0 6px 17px; padding: 0; }
+  li { margin-bottom: 2.5px; orphans: 2; widows: 2; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 7.7pt;
+    margin: 4px 0 8px 0;
+  }
+  thead {
+    display: table-header-group;
+    break-inside: avoid;
+  }
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  th, td {
+    border: 1px solid #cbd5e1;
+    padding: 3.6px 5.5px;
+    text-align: left;
+    vertical-align: top;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+  th {
+    background: #1e293b;
+    color: #ffffff;
+    font-weight: 700;
+  }
+  tr:nth-child(even) td { background: #f8fafc; }
+  table.cam-table {
+    font-size: 7.2pt;
+  }
+  table.cam-table th, table.cam-table td {
+    padding: 3.8px 4.5px;
+  }
+  table.cam-table code {
+    font-size: 6.7pt;
+    padding: 0.5px 2.5px;
+  }
+  .nowrap {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  code {
+    font-family: 'DejaVu Sans Mono', Consolas, monospace;
+    background: #f1f5f9;
+    padding: 1px 3px;
+    border-radius: 3px;
+    font-size: 7.3pt;
+    color: #0f172a;
+    word-break: break-word;
+  }
+  pre {
+    font-family: 'DejaVu Sans Mono', Consolas, monospace;
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 7.5px 10px;
+    border-radius: 6px;
+    font-size: 7.1pt;
+    line-height: 1.33;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow: hidden;
+    margin: 4px 0 6px 0;
+    break-inside: avoid;
+  }
+  .badge-ok {
+    display: inline-block; background: #dcfce7; color: #166534;
+    border: 1px solid #86efac; padding: 1px 5px; border-radius: 999px;
+    font-weight: 700; font-size: 6.7pt; white-space: nowrap;
+  }
+  .badge-warn {
+    display: inline-block; background: #fef3c7; color: #92400e;
+    border: 1px solid #fcd34d; padding: 1px 5px; border-radius: 999px;
+    font-weight: 700; font-size: 6.7pt; white-space: nowrap;
+  }
+  .badge-prio {
+    display: inline-block; background: #dbeafe; color: #1e40af;
+    padding: 1px 4.5px; border-radius: 4px; font-weight: 700; font-size: 6.7pt; white-space: nowrap;
+  }
+  .badge-od {
+    display: inline-block; background: #f1f5f9; color: #475569;
+    border: 1px solid #cbd5e1;
+    padding: 1px 4px; border-radius: 4px; font-weight: 600; font-size: 6.5pt; white-space: nowrap;
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    margin: 5px 0 8px 0;
+    break-inside: avoid;
+  }
+  .kpi-card {
+    border: 1px solid #cbd5e1;
+    border-top: 3px solid #1d4ed8;
+    border-radius: 5px;
+    padding: 5.5px 8px;
+    background: #f8fafc;
+  }
+  .kpi-card .k-lbl { font-size: 6.8pt; text-transform: uppercase; color: #64748b; font-weight: 700; }
+  .kpi-card .k-val { font-size: 9.8pt; font-weight: 800; color: #0f172a; margin-top: 1px; }
+  .kpi-card .k-sub { font-size: 6.8pt; color: #475569; }
+  .page-break {
+    break-before: page;
+    page-break-before: always;
+  }
+  .sig-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-top: 16px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .sig-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 10px 14px;
+    text-align: center;
+    background: #f8fafc;
+  }
+  .sig-space { height: 54px; border-bottom: 1px solid #94a3b8; margin: 4px 16px 6px 16px; }
+  .sig-name { font-weight: 700; font-size: 8.8pt; color: #0f172a; }
+  .sig-role { font-size: 7.5pt; color: #475569; margin-top: 2px; }
+  .proof-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 9px 11px;
+    margin-top: 12px;
+    background: #f8fafc;
+    break-inside: avoid;
+  }
+  .proof-box img { max-width: 100%; max-height: 200px; border-radius: 4px; border: 1px solid #cbd5e1; margin-top: 5px; }
+  .footer-note {
+    margin-top: 14px;
+    font-size: 7.4pt;
+    color: #64748b;
+    text-align: center;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 6px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== HALAMAN 1: RINGKASAN & TOPOLOGI ==================== -->
+<div class="confidential-bar">
+  DOKUMEN RAHASIA (CONFIDENTIAL) — KHUSUS MITRA YAYASAN / PEMILIK DAPUR {{ k.kitchen_name }} &amp; OTORITAS TERKAIT
+</div>
+
+<div class="cover-header">
+  <h1>LAPORAN KONFIGURASI TEKNIS &amp; SERAH TERIMA SISTEM</h1>
+  <div class="subtitle">NVR Lokal, Dashboard Monitoring {{ k.camera_count }} CCTV, &amp; Gateway Agen Stream BGN (SIPGN) — {{ k.kitchen_name }}</div>
+  <div class="meta-grid">
+    <div><b>Tanggal Laporan:</b> {{ report_date_id }}</div>
+    <div><b>Status Progres:</b>
+      {% if k.status_variant == 'warn' %}
+        <span class="badge-warn">{{ k.status_badge }}</span>
+      {% else %}
+        <span class="badge-ok">{{ k.status_badge }}</span>
+      {% endif %}
+    </div>
+    <div><b>ID Perangkat SPPG:</b> <code>{{ k.sppg_id }}</code></div>
+    <div><b>Jumlah Kamera:</b> {{ k.camera_count }} Unit ({{ k.agent_online_count }}/{{ k.camera_count }} Online SIPGN)</div>
+    <div><b>Pemilik Dapur / Mitra:</b> {{ k.owner_name }}</div>
+    <div><b>Kepala SPPG (Ka. SPPG):</b> {{ k.ka_sppg }} ({{ k.ka_sppg_email }})</div>
+    <div><b>Perangkat Gateway:</b> {{ k.hostname }} (<code>{{ k.local_ip }}</code>)</div>
+    <div><b>Klasifikasi:</b> <b style="color:#991b1b;">RAHASIA (Memuat Kredensial Sistem)</b></div>
+  </div>
+</div>
+
+<div class="status-box {% if k.status_variant == 'warn' %}warn{% endif %}">
+  <b class="title">RINGKASAN STATUS SERAH TERIMA:</b><br>
+  {{ k.status_summary }}
+</div>
+
+<h2>1. Ringkasan Eksekutif &amp; Ruang Lingkup Pekerjaan</h2>
+<p>{{ k.executive_summary }}</p>
+<ul>
+  {% for bullet in k.scope_bullets %}
+  <li>{{ bullet }}</li>
+  {% endfor %}
+</ul>
+
+<h2>2. Topologi Jaringan Lengkap &amp; Arsitektur Integrasi</h2>
+<p>Diagram pohon vertikal berikut memetakan alur jaringan lokal antara seluruh unit kamera IP, router dapur, komputer gateway NVR lokal (<code>{{ k.local_ip }}</code>), serta koneksi keluar terenkripsi menuju VPN dan Server Inti SIPGN Badan Gizi Nasional:</p>
+<pre>{{ topology_text }}</pre>
+
+<!-- ==================== HALAMAN 2: SPESIFIKASI & KRONOLOGI ==================== -->
+<div class="page-break"></div>
+<div class="confidential-bar">RAHASIA — AUDIT PERANGKAT GATEWAY &amp; KRONOLOGI PEMECAHAN MASALAH</div>
+
+<h2>3. Spesifikasi Perangkat Gateway, Jaringan &amp; Identitas BGN</h2>
+<div class="kpi-row">
+  <div class="kpi-card">
+    <div class="k-lbl">Kamera Terintegrasi</div>
+    <div class="k-val">{{ k.agent_online_count }} / {{ k.camera_count }}</div>
+    <div class="k-sub">Status SIPGN Online</div>
+  </div>
+  <div class="kpi-card">
+    <div class="k-lbl">VPN BGN (Tailscale)</div>
+    <div class="k-val">{{ k.vpn_ip or '-' }}</div>
+    <div class="k-sub">Node: {{ k.vpn_node or '-' }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="k-lbl">Partisi Rekaman</div>
+    <div class="k-val">{{ "%.1f"|format(k.tier1_free_gb or 0) }} GiB</div>
+    <div class="k-sub">Bebas dari {{ "%.1f"|format(k.tier1_total_gb or 0) }} GiB</div>
+  </div>
+  <div class="kpi-card">
+    <div class="k-lbl">Agen BGN</div>
+    <div class="k-val">v{{ k.agent_version or '2.8.0' }}</div>
+    <div class="k-sub">{{ k.agent_status or 'APPROVED' }}</div>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width:26%;">Parameter Sistem</th>
+      <th style="width:74%;">Nilai Terverifikasi di Lapangan</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><b>Perangkat &amp; Prosesor</b></td><td>{{ k.hardware_model or '-' }}{% if k.cpu_info %} — <code>{{ k.cpu_info }}</code>{% endif %}</td></tr>
+    <tr><td><b>Sistem Operasi &amp; Hostname</b></td><td>{{ k.os_name or '-' }} · Hostname: <code>{{ k.hostname or '-' }}</code> · User: <code>{{ k.os_user or '-' }}</code></td></tr>
+    <tr><td><b>Jaringan Wi-Fi / LAN</b></td><td>Interface <code>{{ k.wifi_iface or '-' }}</code> · IP Lokal <code>{{ k.local_ip or '-' }}</code> · SSID <code>{{ k.wifi_ssid or '-' }}</code> ({{ k.wifi_band or '-' }})</td></tr>
+    <tr><td><b>Router &amp; Gateway Lokal</b></td><td>{{ k.router_name or '-' }} · Gateway <code>{{ k.gateway_ip or '-' }}</code> · MAC <code>{{ k.gateway_mac or '-' }}</code> · Subnet <code>{{ k.subnet_cidr or '-' }}</code></td></tr>
+    <tr><td><b>VPN BGN (Tailscale)</b></td><td>IP VPN <code>{{ k.vpn_ip or '-' }}</code> (<code>{{ k.vpn_node or '-' }}</code>) · Koordinasi <code>{{ k.vpn_server or '-' }}</code> · Peers: {{ k.vpn_peers or '-' }}</td></tr>
+    <tr><td><b>Agen CCTV BGN</b></td><td><code>onvif-agent v{{ k.agent_version or '2.8.0' }}</code> · Status <span class="badge-ok">{{ k.agent_status or 'APPROVED' }}</span> · Device ID <code>{{ k.agent_device_id or '-' }}</code> · Config <code>v{{ k.agent_config_version or '-' }}</code></td></tr>
+    <tr><td><b>Tata Letak Partisi Disk</b></td><td>Root <code>{{ k.root_device or '/' }}</code> ({{ "%.1f"|format(k.root_total_gb or 0) }} GiB, bebas {{ "%.1f"|format(k.root_free_gb or 0) }} GiB) · Data Rekaman <code>{{ k.tier1_device or k.tier1_path }}</code> ({{ "%.1f"|format(k.tier1_total_gb or 0) }} GiB, bebas {{ "%.1f"|format(k.tier1_free_gb or 0) }} GiB)</td></tr>
+  </tbody>
+</table>
+
+<h2>4. Kronologi Teknis &amp; Pemecahan Masalah Utama</h2>
+<p>Ringkasan kendala teknis yang ditemukan selama pemulihan sistem, instalasi VPN/Agen BGN, dan integrasi kamera beserta solusi permanen dan temuan audit operasional:</p>
+<table>
+  <thead>
+    <tr>
+      <th style="width:22%;">Komponen / Masalah</th>
+      <th style="width:36%;">Temuan Teknis di Lokasi</th>
+      <th style="width:42%;">Solusi Permanen &amp; Rekomendasi</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in k.troubleshooting_logs %}
+    <tr>
+      <td><b>{{ item.component }}</b></td>
+      <td>{{ item.finding }}</td>
+      <td>{{ item.solution }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<!-- ==================== HALAMAN 3: INVENTARIS KAMERA ==================== -->
+<div class="page-break"></div>
+<div class="confidential-bar">RAHASIA — INVENTARIS &amp; PEMETAAN LENGKAP {{ k.camera_count }} KAMERA CCTV</div>
+
+<h2>5. Inventaris &amp; Pemetaan Lengkap {{ k.camera_count }} Kamera CCTV</h2>
+<p>Seluruh {{ k.camera_count }} unit kamera telah terverifikasi aktif pada port <b>RTSP (554)</b> &amp; <b>ONVIF (8899)</b>, dipetakan ke server NVR lokal <b>MediaMTX (<code>:8554</code>)</b>, dan dihubungkan ke <code>onvif-agent</code> BGN. Mengarahkan portal <b>SIPGN BGN</b> ke URL NVR Lokal mencegah perebutan slot RTSP langsung pada kamera.</p>
+
+<table class="cam-table">
+  <thead>
+    <tr>
+      <th style="width:8%;">Path</th>
+      <th style="width:11%;">Label SIPGN</th>
+      <th style="width:14%;">IP Kamera</th>
+      <th style="width:17%;">MAC Address</th>
+      <th style="width:10%;">Mode</th>
+      <th style="width:21%;">Sumber RTSP Kamera</th>
+      <th style="width:19%;">URL NVR Lokal (SIPGN)</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for c in k.cameras %}
+    <tr>
+      <td class="nowrap"><b>{{ c.cam_path }}</b></td>
+      <td>{{ c.display_name }}<br><span class="badge-ok">{{ c.sipgn_status|upper }}</span></td>
+      <td class="nowrap"><code>{{ c.ip }}</code></td>
+      <td class="nowrap"><code>{{ c.mac }}</code></td>
+      <td class="nowrap">
+        {% if c.record_mode == '24/7' %}
+          <span class="badge-prio">★ 24/7</span>
+        {% else %}
+          <span class="badge-od">On-Demand</span>
+        {% endif %}
+      </td>
+      <td><code>{{ c.main_url }}</code></td>
+      <td><code>{{ c.rtsp_local }}</code></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="info-callout">
+  <b>Catatan Penting Stabilitas IP &amp; Prioritas Kamera:</b><br>
+  1. Seluruh <b>{{ k.camera_count }} alamat MAC</b> pada tabel di atas sangat disarankan didaftarkan pada menu <b>DHCP Address Reservation</b> di router lokasi (<code>http://{{ k.gateway_ip or '192.168.1.1' }}</code>) agar alamat IP kamera tidak berubah saat pemadaman listrik atau restart router.<br>
+  2. Konfigurasi aktif saat ini membagi kamera menjadi <b>{{ storage.prio_cams }} kamera prioritas 24/7 (<code>runOnInit</code>)</b> dan <b>{{ storage.ondemand_cams }} kamera <code>On-Demand</code></b> guna menjaga kestabilan airtime Wi-Fi lokal dan beban CPU gateway.
+</div>
+
+<!-- ==================== HALAMAN 4: KREDENSIAL, LAYANAN & STORAGE ==================== -->
+<div class="page-break"></div>
+<div class="confidential-bar">RAHASIA — KREDENSIAL SISTEM, ARSITEKTUR LAYANAN 24/7 &amp; KAPASITAS PENYIMPANAN</div>
+
+<div class="secret-box">
+  <h2>6. Kredensial &amp; Akses Rahasia Sistem (Wajib Dijaga Kerahasiaannya)</h2>
+  <p style="font-size:7.9pt; color:#7f1d1d; margin-top:0;">Informasi berikut bersifat sensitif dan hanya diserahkan kepada pihak berwenang (Mitra Yayasan / Pemilik Dapur &amp; Kepala SPPG).</p>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:23%;">Sistem / Layanan</th>
+        <th style="width:30%;">Alamat / Endpoint</th>
+        <th style="width:17%;">Username / ID</th>
+        <th style="width:30%;">Password / Identitas Teknis</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for cred in k.credentials %}
+      <tr>
+        <td><b>{{ cred.system_name }}</b></td>
+        <td><code>{{ cred.endpoint }}</code></td>
+        <td><code>{{ cred.username }}</code></td>
+        <td>{{ cred.secret_note }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>7. Arsitektur Layanan Auto-Start &amp; Manajemen Penyimpanan</h2>
+<table>
+  <thead>
+    <tr>
+      <th style="width:21%;">Layanan / Komponen</th>
+      <th style="width:15%;">Status</th>
+      <th style="width:64%;">Detail Konfigurasi &amp; Lokasi File</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for svc in k.services %}
+    <tr>
+      <td><code>{{ svc.service_name }}</code></td>
+      <td class="nowrap">
+        {% if svc.status_variant == 'warn' %}
+          <span class="badge-warn">{{ svc.status }}</span>
+        {% else %}
+          <span class="badge-ok">{{ svc.status }}</span>
+        {% endif %}
+      </td>
+      <td>{{ svc.detail }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h3>Kalkulasi Empiris Daya Tampung Penyimpanan (Model Dinamis Kebijakan Sistem)</h3>
+<ul>
+  <li><b>Partisi Sistem (<code>/</code>):</b> <code>{{ k.root_device or '/' }}</code> — Total <b>{{ "%.1f"|format(k.root_total_gb or 0) }} GiB</b> (tersedia <b>{{ "%.1f"|format(k.root_free_gb or 0) }} GiB</b>), terpisah dari direktori rekaman agar OS tetap aman.</li>
+  <li><b>Partisi Data Rekaman Utama (Tier 1):</b> <code>{{ k.tier1_path }}</code> pada <code>{{ k.tier1_device or '-' }}</code> — Total <b>{{ "%.1f"|format(k.tier1_total_gb or 0) }} GiB</b> (tersedia <b>{{ "%.1f"|format(k.tier1_free_gb or 0) }} GiB</b>; ruang aman hingga batas Auto-Cleanup <b>{{ "%.0f"|format(storage.cleanup_trigger_percent) }}%</b> ≈ <b>{{ storage.usable_gb }} GiB</b>).</li>
+  {% if k.tier2_device %}
+  <li><b>Potensi Penyimpanan Overflow (Tier 2):</b> <code>{{ k.tier2_device }}</code>{% if k.tier2_free_gb and k.tier2_free_gb > 0 %} (aktif {{ "%.1f"|format(k.tier2_free_gb) }} GiB bebas, kompresi arsip {{ storage.archive_compression_factor }}×){% else %} (tersedia untuk perluasan di masa depan atau via HDD eksternal USB){% endif %}.</li>
+  {% endif %}
+  <li><b>Estimasi Retensi Profil Aktif ({{ storage.profile_label }}):</b> Dengan {{ storage.prio_cams }} kamera 24/7 + {{ storage.ondemand_cams }} On-Demand (bitrate empiris terukur <b>~{{ storage.main_kbps }} kbps</b> ≈ <b>{{ storage.main_gb_cam_day }} GB/kamera/hari</b>), konsumsi diperkirakan <b>~{{ storage.daily_active_gb }} GB/hari</b> → daya tampung saat ini <b>~{{ storage.est_days_active }} hari</b>.</li>
+  <li><b>Estimasi Jika Dioptimalkan ke Sub-Stream SD ({{ storage.sub_kbps }} kbps ≈ {{ storage.sub_gb_cam_day }} GB/kamera/hari):</b> Konsumsi turun menjadi <b>~{{ storage.daily_sub_gb }} GB/hari</b> → daya tampung meningkat ke <b>~{{ storage.est_days_sub }} hari</b>. Untuk target <b>{{ storage.target_days }} hari penuh</b> seluruh {{ k.camera_count }} kamera 24/7 dibutuhkan <b>~{{ storage.need_30d_sub_gb }} GB</b> (Sub-Stream) atau <b>~{{ storage.need_30d_main_gb }} GB</b> (Main-Stream HD via HDD eksternal USB 2 TB).</li>
+</ul>
+
+<!-- ==================== HALAMAN 5: PEMELIHARAAN & BERITA ACARA ==================== -->
+<div class="page-break"></div>
+<div class="confidential-bar">RAHASIA — PANDUAN PEMELIHARAAN, CHECKLIST OPERASIONAL &amp; BERITA ACARA SERAH TERIMA</div>
+
+<h2>8. Perintah Cepat Pemeliharaan &amp; Verifikasi Sistem</h2>
+<p>Gunakan perintah berikut melalui terminal lokal maupun remote SSH (<code>ssh {{ k.os_user or 'user' }}@{{ k.local_ip }}</code>) untuk memeriksa kesehatan layanan, status VPN BGN, dan kapasitas penyimpanan:</p>
+<pre>{{ k.maintenance_commands }}</pre>
+
+<h3>Checklist Operasional &amp; Rekomendasi Lanjutan</h3>
+<ol>
+  {% for item in k.checklist_items %}
+  <li>{{ item }}</li>
+  {% endfor %}
+</ol>
+
+<h2>9. Berita Acara Serah Terima Pekerjaan</h2>
+<p>Pada hari ini, tanggal <b>{{ report_date_id }}</b>, telah dilakukan penyelesaian pekerjaan instalasi, konfigurasi jaringan, setup server NVR lokal, integrasi VPN &amp; Agen Stream <b>SIPGN Badan Gizi Nasional (BGN)</b> untuk <b>{{ k.camera_count }} unit kamera CCTV</b> pada lokasi <b>{{ k.kitchen_name }}</b> (ID Perangkat: <code>{{ k.sppg_id }}</code>).</p>
+<p>Seluruh hasil konfigurasi teknis, kredensial akses sistem, dan panduan pemeliharaan sebagaimana tercantum dalam laporan ini telah diuji dan diserahterimakan dalam kondisi baik kepada pihak Mitra Yayasan / Pemilik Dapur dan Kepala SPPG terkait.</p>
+
+<div class="sig-grid">
+  <div class="sig-box">
+    <b>Diserahkan Oleh (Pelaksana Teknis / Vendor)</b>
+    <div class="sig-space"></div>
+    <div class="sig-name">{{ k.vendor_name }}</div>
+    <div class="sig-role">Teknisi Integrasi CCTV &amp; NVR · {{ report_date_id }}</div>
+  </div>
+  <div class="sig-box">
+    <b>Diterima / Mengetahui (Mitra Yayasan / Kepala SPPG)</b>
+    <div class="sig-space"></div>
+    <div class="sig-name">{{ k.ka_sppg or k.owner_name }}</div>
+    <div class="sig-role">{{ k.kitchen_name }} ({{ k.sppg_id }}){% if k.owner_name and k.ka_sppg %} · Pemilik: {{ k.owner_name }}{% endif %}</div>
+  </div>
+</div>
+
+{% if k.proof_sha256 %}
+<div class="proof-box">
+  <b>Lampiran Verifikasi Serah Terima Digital:</b><br>
+  Timestamp: <code>{{ k.proof_timestamp }}</code> · SHA-256 Bukti: <code>{{ k.proof_sha256 }}</code>
+  {% if k.proof_photo_path %}
+  <div><img src="{{ k.proof_photo_path }}" alt="Foto Bukti Serah Terima" /></div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="footer-note">
+  Dokumen Rahasia — Dibuat oleh BGN NVR Suite dari konfigurasi terverifikasi pada <code>{{ k.hostname or k.sppg_id }}</code> · {{ report_date_id }} · Arsip Folder: <code>{{ k.folder_name }}</code>
+</div>
+
+</body>
+</html>

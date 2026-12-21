@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SIPGN-BGN Technical Readiness Audit</title>
+  <style>
+    :root {
+      --bg:#040814; --panel:rgba(13,20,38,0.78); --border:rgba(56,189,248,0.22);
+      --text:#f1f5f9; --muted:#94a3b8; --cyan:#38bdf8; --indigo:#6366f1;
+      --ok:#10b981; --warn:#f59e0b; --danger:#f43f5e;
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(56,189,248,0.14), transparent 40%),
+        radial-gradient(circle at 88% 18%, rgba(99,102,241,0.16), transparent 42%),
+        linear-gradient(rgba(56,189,248,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56,189,248,0.04) 1px, transparent 1px),
+        var(--bg);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px, 100% 100%;
+      color:var(--text); min-height:100dvh;
+    }
+    header {
+      display:flex; justify-content:space-between; align-items:center;
+      padding:14px 24px; border-bottom:1px solid var(--border);
+      background:rgba(4,8,20,0.82); backdrop-filter:blur(14px);
+      position:sticky; top:0; z-index:20; flex-wrap:wrap; gap:12px;
+    }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .pulse-dot { width:10px; height:10px; border-radius:50%; background:var(--cyan); box-shadow:0 0 12px var(--cyan); animation:pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:.45;transform:scale(.85);} }
+    header h1 { margin:0; font-size:1.02rem; letter-spacing:0.4px; font-weight:800; }
+    .sub-badge { font-size:0.7rem; color:var(--cyan); border:1px solid var(--border); padding:2px 8px; border-radius:999px; background:rgba(56,189,248,0.08); text-transform:uppercase; letter-spacing:0.8px; }
+    .nav { display:flex; gap:8px; flex-wrap:wrap; }
+    .nav a { color:var(--muted); text-decoration:none; font-size:0.82rem; padding:6px 12px; border-radius:8px; border:1px solid rgba(148,163,184,0.18); transition:all .2s; }
+    .nav a.active, .nav a:hover { color:#fff; border-color:var(--cyan); background:rgba(56,189,248,0.14); box-shadow:0 0 14px rgba(56,189,248,0.18); }
+    main { max-width:1120px; margin:0 auto; padding:24px 16px 48px; display:flex; flex-direction:column; gap:18px; }
+    .card {
+      background:var(--panel); border:1px solid var(--border); border-radius:16px;
+      padding:20px; backdrop-filter:blur(16px);
+      box-shadow:0 12px 40px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+    .eyebrow { font-size:0.72rem; letter-spacing:1.2px; text-transform:uppercase; color:var(--cyan); font-weight:700; margin-bottom:6px; }
+    .lead { font-size:0.88rem; color:var(--muted); margin:0 0 16px; line-height:1.5; }
+    .row { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; }
+    label { display:block; font-size:0.75rem; color:#cbd5e1; margin-bottom:5px; font-weight:600; letter-spacing:0.3px; }
+    input {
+      width:100%; padding:11px 13px; border-radius:10px;
+      border:1px solid rgba(148,163,184,0.24); background:rgba(2,6,23,0.75);
+      color:#fff; font-size:0.9rem; transition:border-color .2s, box-shadow .2s;
+    }
+    input:focus { outline:none; border-color:var(--cyan); box-shadow:0 0 0 3px rgba(56,189,248,0.18); }
+    .hero-actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:16px; align-items:center; }
+    .btn {
+      padding:11px 18px; border-radius:10px; border:1px solid rgba(148,163,184,0.28);
+      background:rgba(15,23,42,0.9); color:#fff; font-weight:700; cursor:pointer;
+      font-size:0.88rem; letter-spacing:0.3px; transition:all .2s;
+    }
+    .btn.primary {
+      background:linear-gradient(135deg,#0284c7,#4f46e5);
+      border-color:rgba(56,189,248,0.65);
+      box-shadow:0 0 22px rgba(56,189,248,0.28);
+    }
+    .btn.primary:hover { transform:translateY(-1px); box-shadow:0 0 28px rgba(56,189,248,0.45); }
+    .btn.ok {
+      background:linear-gradient(135deg,#059669,#0d9488);
+      border-color:rgba(16,185,129,0.65);
+      box-shadow:0 0 20px rgba(16,185,129,0.25);
+    }
+    .btn:disabled { opacity:0.55; cursor:wait; transform:none; }
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(155px, 1fr)); gap:12px; margin-top:16px; }
+    .kpi {
+      background:rgba(2,6,23,0.68); border:1px solid rgba(56,189,248,0.16);
+      border-radius:12px; padding:14px; position:relative; overflow:hidden;
+    }
+    .kpi::after { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,var(--cyan),var(--indigo)); opacity:0.6; }
+    .kpi .num { font-size:1.75rem; font-weight:800; font-variant-numeric:tabular-nums; }
+    .kpi .lbl { font-size:0.75rem; color:var(--muted); margin-top:3px; text-transform:uppercase; letter-spacing:0.5px; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; font-size:0.85rem; }
+    th, td { border-bottom:1px solid rgba(148,163,184,0.12); padding:10px 8px; text-align:left; }
+    th { color:var(--cyan); font-size:0.73rem; text-transform:uppercase; letter-spacing:0.8px; }
+    tr:hover td { background:rgba(56,189,248,0.04); }
+    .pill { display:inline-block; padding:3px 10px; border-radius:999px; font-size:0.73rem; font-weight:700; letter-spacing:0.3px; }
+    .pill.ok { background:rgba(16,185,129,.16); color:#34d399; border:1px solid rgba(16,185,129,.35); }
+    .pill.warn { background:rgba(245,158,11,.16); color:#fbbf24; border:1px solid rgba(245,158,11,.35); }
+    .pill.blue { background:rgba(56,189,248,.14); color:#38bdf8; border:1px solid rgba(56,189,248,.35); }
+    .pill.danger { background:rgba(244,63,94,.16); color:#fb7185; border:1px solid rgba(244,63,94,.35); }
+    .scan-line { height:4px; background:rgba(15,23,42,0.9); border-radius:999px; overflow:hidden; margin-top:14px; display:none; }
+    .scan-bar { height:100%; width:32%; background:linear-gradient(90deg,transparent,var(--cyan),var(--indigo),transparent); animation:sweep 1.1s infinite linear; }
+    @keyframes sweep { 0%{transform:translateX(-120%);} 100%{transform:translateX(380%);} }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="pulse-dot"></span>
+      <h1>SIPGN-BGN Technical Readiness Audit</h1>
+      <span class="sub-badge">Diagnostic Console</span>
+    </div>
+    <div class="nav">
+      <a href="/">Setup Wizard</a>
+      <a href="/audit" class="active">Technical Audit</a>
+      <a href="/handover">BAST</a>
+      <a href="/invoice">Invoice</a>
+    </div>
+  </header>
+  <main>
+    <section class="card">
+      <div class="eyebrow">Non-Invasive Infrastructure Telemetry</div>
+      <p class="lead">Pemindaian jaringan, protokol RTSP/ONVIF, NVR lokal, serta evaluasi kesiapan standar <b>Kepka BGN No. 63573/2026</b> secara otomatis dan <i>read-only</i>.</p>
+      <div class="row">
+        <div>
+          <label for="kitchen-name">Nama Unit SPPG / Lokasi</label>
+          <input id="kitchen-name" value="SPPG Target Audit" placeholder="mis. SPPG Sebengkok 1" />
+        </div>
+        <div>
+          <label for="kitchen-loc">Wilayah / Kota</label>
+          <input id="kitchen-loc" value="Kota Tarakan, Kalimantan Utara" />
+        </div>
+        <div>
+          <label for="locked-cnt">Unit Kamera Non-RTSP / Terkunci (Opsional)</label>
+          <input id="locked-cnt" type="number" min="0" value="0" />
+        </div>
+      </div>
+      <div class="hero-actions">
+        <button id="btn-run" class="btn primary" onclick="runAudit()">⚡ Jalankan Pemindaian Otomatis</button>
+        <button id="btn-pdf" class="btn ok" onclick="exportPdf()" style="display:none;">📄 Ekspor Laporan Audit (PDF A4)</button>
+        <span id="status-msg" style="font-size:0.83rem; color:var(--muted);"></span>
+      </div>
+      <div id="prog" class="scan-line"><div class="scan-bar"></div></div>
+    </section>
+
+    <section id="result-area" style="display:none; flex-direction:column; gap:18px;">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <div class="eyebrow" style="margin-bottom:2px;">Hasil Evaluasi Kesiapan SIPGN BGN</div>
+            <div id="verdict-text" style="font-size:1.25rem; font-weight:800; letter-spacing:0.3px;">-</div>
+          </div>
+          <div id="net-pill" class="pill blue">-</div>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi"><div class="num" id="kpi-score">0%</div><div class="lbl">Indeks Kesiapan</div></div>
+          <div class="kpi"><div class="num" style="color:var(--ok);" id="kpi-ok">0</div><div class="lbl">Kompatibel SIPGN</div></div>
+          <div class="kpi"><div class="num" style="color:var(--warn);" id="kpi-cfg">0</div><div class="lbl">Perlu Konfigurasi</div></div>
+          <div class="kpi"><div class="num" style="color:var(--danger);" id="kpi-lock">0</div><div class="lbl">Non-RTSP / Terkunci</div></div>
+          <div class="kpi"><div class="num" style="color:var(--cyan);" id="kpi-nvr">0</div><div class="lbl">NVR Dedicated</div></div>
+        </div>
+        <div style="margin-top:16px;">
+          <div class="eyebrow">Rekomendasi Arsitektur &amp; Tindak Lanjut</div>
+          <ul id="rec-list" style="margin:4px 0 0; padding-left:18px; line-height:1.6; font-size:0.88rem; color:#e2e8f0;"></ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">Inventaris Perangkat Terdeteksi</div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>IP Lokal</th><th>Status</th><th>Merek / Protokol</th><th>Resolusi</th><th>Catatan Teknis</th></tr>
+            </thead>
+            <tbody id="dev-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let lastAudit = null;
+    async function runAudit() {
+      const btn = document.getElementById('btn-run');
+      const pdfBtn = document.getElementById('btn-pdf');
+      const prog = document.getElementById('prog');
+      const msg = document.getElementById('status-msg');
+      btn.disabled = true;
+      pdfBtn.style.display = 'none';
+      prog.style.display = 'block';
+      msg.textContent = 'Memindai subnet lokal, protokol RTSP/ONVIF, dan perangkat NVR...';
+      try {
+        const res = await fetch('/api/audit/run', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            kitchen_name: document.getElementById('kitchen-name').value,
+            location: document.getElementById('kitchen-loc').value,
+            locked_manual_count: Number(document.getElementById('locked-cnt').value || 0),
+          }),
+        });
+        const d = await res.json();
+        lastAudit = d;
+        renderResult(d);
+        pdfBtn.style.display = 'inline-block';
+        msg.textContent = `Pemindaian selesai (${d.timestamp}) · ${d.summary.total_detected} perangkat teridentifikasi.`;
+      } catch (e) {
+        msg.textContent = 'Gagal menjalankan pemindaian: ' + e;
+      } finally {
+        btn.disabled = false;
+        prog.style.display = 'none';
+      }
+    }
+
+    function renderResult(d) {
+      document.getElementById('result-area').style.display = 'flex';
+      const sc = d.scoring || {};
+      const sm = d.summary || {};
+      const net = d.network || {};
+      const vEl = document.getElementById('verdict-text');
+      vEl.textContent = sc.verdict || '-';
+      vEl.style.color = sc.verdict_level === 'ok' ? '#34d399' : (sc.verdict_level === 'warn' ? '#fbbf24' : '#fb7185');
+      document.getElementById('net-pill').textContent = `SSID: ${net.ssid || '-'} (${net.band || '-'}) · ${net.subnet || '-'}`;
+      document.getElementById('kpi-score').textContent = (sc.score || 0) + '%';
+      document.getElementById('kpi-ok').textContent = sm.supported_count || 0;
+      document.getElementById('kpi-cfg').textContent = sm.needs_config_count || 0;
+      document.getElementById('kpi-lock').textContent = sm.locked_manual_count || 0;
+      document.getElementById('kpi-nvr').textContent = sm.nvr_count || 0;
+      document.getElementById('rec-list').innerHTML = (sc.recommendations || []).map(r => `<li>${r}</li>`).join('');
+      const tb = document.getElementById('dev-tbody');
+      if (!d.devices || !d.devices.length) {
+        tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">Tidak ada perangkat RTSP/ONVIF aktif terdeteksi pada subnet saat ini.</td></tr>';
+        return;
+      }
+      tb.innerHTML = d.devices.map(dev => {
+        const cls = dev.category === 'SUPPORT_SIPGN' ? 'ok' : (dev.category === 'NVR_DEDICATED' ? 'blue' : 'warn');
+        const lbl = dev.category === 'SUPPORT_SIPGN' ? 'KOMPATIBEL SIPGN' : (dev.category === 'NVR_DEDICATED' ? 'NVR DEDICATED' : 'PERLU KONFIG');
+        return `<tr><td><code>${dev.ip}</code></td><td><span class="pill ${cls}">${lbl}</span></td><td>${dev.brand}</td><td>${dev.resolution}</td><td style="color:var(--muted);">${dev.note}</td></tr>`;
+      }).join('');
+    }
+
+    async function exportPdf() {
+      if (!lastAudit) return;
+      const btn = document.getElementById('btn-pdf');
+      btn.disabled = true;
+      btn.textContent = '⏳ Menyusun Dokumen PDF...';
+      try {
+        const res = await fetch('/api/audit/export-pdf', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(lastAudit),
+        });
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Laporan_Audit_Kesiapan_SIPGN_${(lastAudit.kitchen_name || 'SPPG').replace(/[^a-zA-Z0-9_-]+/g, '_')}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📄 Ekspor Laporan Audit (PDF A4)';
+      }
+    }
+  </script>
+</body>
+</html>
